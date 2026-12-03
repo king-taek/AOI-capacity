@@ -818,7 +818,7 @@ def test_lot_tab_groups_by_wafer_id_not_by_name_and_follows_devices():
     lst = _lot_screen(rows)
     ks = _lot_keys(lst)
     assert len(ks) == 2                                                    # 이름이 둘이어도 Lot 은 하나 + ZZZ-1
-    lot = next(k for k in ks if "LPT-PIDS5" in lst.split(f'lp:lot:{k}"')[1].split("</button>")[0])
+    lot = next(k for k in ks if '<b class="mono">LPT<' in lst.split(f'lp:lot:{k}"')[1].split("</button>")[0])   # 12/2: 목록 이름 = Camtek 3글자 코드
     out = _lot_screen(rows, lot)
     assert out.count('class="lotatt"') == 2 and "ZZZ-1" not in out.split("스캔 순서")[1]
     assert "TYPO-RDL3" in out and "ALIGN_ERROR" in out and 'class="gap"' not in out and "+23일" not in out   # 10/25: 시작 밑 '+간격' 은 없앴다
@@ -854,7 +854,7 @@ def test_lot_tab_marks_other_lot_columns_with_a_band_and_keeps_rows_one_height()
     err = [w("AOI-1", "AUG000000X", "01:10", "01:20", lot="TSX-1", report="b.htm", status="Alignment Error.")]
     third = [w("AOI-1", f"AUG{i:06d}X", "04:10", "04:20", lot="TYPO-9", report="c.htm") for i in range(5)] + \
             [w("AOI-1", "NEWW00000001", "04:10", "04:20", lot="TYPO-9", report="c.htm")]
-    out = _lot_pick(first + err + third, "TSX-1")
+    out = _lot_pick(first + err + third, "TSX-1", label="TSX")
     assert '<span class="ldl">LOT</span>' in out and 'class="lxb"' in out and ">다른</span>" in out
     band = out.split('class="lxb"')[1].split("</span>")[0]
     assert "TYPO-9 · 6 wafer" in band                                       # 띠 툴팁 = 그 열이 묶인 다른 LOT
@@ -863,7 +863,7 @@ def test_lot_tab_marks_other_lot_columns_with_a_band_and_keeps_rows_one_height()
     assert "<span>Error 원인</span>" not in out and "--lotrh:38px" in out
     tpl = (ROOT / "aoi_capacity" / "ui" / "assets" / "template.html").read_text(encoding="utf-8")
     assert ".lotmx .lc.xc" not in tpl                                       # 칸을 흐리는 규칙 없음
-    ok = _lot_pick(first, "TSX-1")
+    ok = _lot_pick(first, "TSX-1", label="TSX")
     assert "--lotrh:30px" in ok and 'class="ljc"' not in ok and 'class="lxb"' not in ok
 
 def test_lot_tab_wafer_search_counts_before_cut_and_wafer_mode_shows_results():
@@ -899,7 +899,8 @@ def test_lot_tab_ignores_slot_ids_and_parses_kla_names():
     assert _lot_keys(_lot_screen(rows)) == []
     kla = [w("K1", "KLAWAFER0001", "00:10", "00:20", lot="TB500.INT764@6322", report="KLA:TB500.INT764@6322:1")]
     (lst,) = screen(kla, meta("K1"), [["lotHtml"]], state={"view": "lot"})
-    assert "TB500.INT764" in lst and "@6322" in lst
+    assert "TB500.INT764" in lst and "스캔 1번" not in lst                  # 12/2: 목록에는 공정 코드 · 스캔 횟수를 적지 않는다(고른 LOT 머리에는 @코드)
+    assert "@6322" in screen(kla, meta("K1"), [["lotHtml"]], state={"view": "lot", "lotPick": {"k": "lot", "v": _lot_keys(lst)[0]}})[0]
 
 
 def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
@@ -962,10 +963,11 @@ def test_lot_tab_matrix_cells_show_defect_counts():
     assert ">7</i>" in mx and ">1.2k</i>" in mx
 
 
-def _lot_pick(rows, title, mk=None, **st):
-    """제목이 `title` 인 Lot 을 골라 그린 화면(목록에서 data-key 로 찾는다)."""
+def _lot_pick(rows, title, mk=None, label=None, **st):
+    """목록 이름이 `label`(없으면 `title`)인 Lot 을 골라 그린 화면(목록에서 data-key 로 찾는다) — 12/2: 목록 이름은 `KLA 이름 (코드)` 표기."""
     lst = _lot_screen(rows, **({"lotMk": mk} if mk else {}))
-    k = next(k for k in _lot_keys(lst) if f'<b class="mono">{title}<' in lst.split(f'lp:lot:{k}"')[1].split("</button>")[0])
+    want = label or title
+    k = next(k for k in _lot_keys(lst) if f'<b class="mono">{want}<' in lst.split(f'lp:lot:{k}"')[1].split("</button>")[0])
     return _lot_screen(rows, k, **st)
 
 
@@ -1076,7 +1078,7 @@ def test_lot_tab_search_ignores_separators_and_finds_devices():
     ks = _lot_keys(lst)
     assert len(ks) == 3                                                     # 장비 묶음 2개 + 이름 결과 1개
     names = [lst.split(f'lp:lot:{k}"')[1].split("</b>")[0].rsplit(">", 1)[-1] for k in ks]
-    assert names == ["VXX-3D EDGE", "OLD-1", "AOI2-NAME"]                   # 장비 묶음은 최근 순, 그 아래 이름 결과
+    assert names == ["VXX", "OLD", "AOI2-NAME"]                             # 장비 묶음은 최근 순, 그 아래 이름 결과(12/2: 이름 = Camtek 3글자 코드, 코드를 못 뽑으면 이름 그대로)
 
 
 def test_kla_tb500_job_names_are_shortened_for_display_only():
@@ -1386,3 +1388,21 @@ def test_overkill_bar_draws_severe_first_and_lot_row_marks_rows_lot_tracking_can
     assert re.search(r'<span class="okbar sev"><i class="s"[^>]*></i></span>', sev)
     assert "심한 1 / 2장 · 오버킬 2" in sev and "오버킬 2 / 2장 · 심한 1" in all_
     assert all_.count("열 수 없음") == 1 and 'class="rowbtn okl na"' in all_
+
+
+def test_lot_list_label_is_kla_name_with_camtek_code_and_search_stays_inside_words():
+    """12/2(현택): 검색 목록 이름 = `KLA 이름 (Camtek 3글자 코드)`(한쪽만 알면 그쪽만, 첫 스캔 이름이 아님), 스캔 n번 · 다른 이름 n · @코드는 목록에 없고,
+    검색은 낱말 한가운데서 시작해 다음 낱말로 넘어가지 않는다(`AWD` 가 `MAW-DIA` 에, `WFW` 가 `XWF WBG` 에 맞지 않음)."""
+    ids = [f"TBLB{i:02d}X1" for i in range(25)]
+    rows = _att("AOI-1", ids, "01:00", lot="NLL-FS", report="a.htm") + _att("K1", ids, "03:00", lot="TB500.INT141@6326", report="KLA:b") + \
+        _att("K1", ids, "05:00", lot="TB500,INT141@6326", report="KLA:c") + _att("K1", ids, "07:00", lot="TB500.INT1412@6326", report="KLA:d") + \
+        _att("K1", ids, "09:00", lot="TB500INT.141@6326", report="KLA:e")      # 철자 오타는 한 이름으로 합쳐 세고, 번호 오타(INT1412)는 한 번만 적힌 것
+    lst = _lot_screen(rows)
+    (k,) = _lot_keys(lst)
+    btn = lst.split(f'lp:lot:{k}"')[1].split("</button>")[0]
+    assert '<b class="mono">TB500.INT141 (NLL)<' in btn and "스캔 5번" not in btn and "다른 이름" not in btn and "@6326" not in btn
+    only_code = _att("AOI-1", [f"ONLY{i:02d}X1" for i in range(3)], "02:00", lot="ABC-DIA", report="e.htm")
+    assert '<b class="mono">ABC<' in _lot_screen(only_code)
+    near = _att("AOI-1", [f"NEAR{i:02d}X1" for i in range(3)], "02:00", lot="MAW-DIA 1030N", report="f.htm")
+    assert _lot_keys(_lot_screen(near, lotQ="AWD")) == [] and len(_lot_keys(_lot_screen(near, lotQ="MAW"))) == 1
+    assert len(_lot_keys(_lot_screen(near, lotQ="maw dia"))) == 1 and len(_lot_keys(_lot_screen(near, lotQ="1030"))) == 1
