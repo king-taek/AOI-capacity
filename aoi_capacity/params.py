@@ -27,8 +27,13 @@ from . import nas_guard
 TOP_FILES = ("Recipe.ini", "RTP.txt", "GlobalRTP.ini", "DefectsClustering.ini", "AlignRtp.ini", "Params_AlignRTP.ini",
              "OpticPreset.ini", "Recipe2-OpticPreset.ini", "OpticsPreset.ini", "Recipe2-OpticsPreset.ini",
              "Params_SystemInfo.ini", "Params_WaferInfo.ini", "WaferType.ini", "MultiRecipe.ini", "Zones.ini", "Recipe2-Zones.ini")
+#: 멀티 스캔 레시피 수 상한 — 레시피 3 이상(`Recipe3-Zones/` · `Recipe3-OpticPreset.ini` …, 12/11 x10 누락)도 같은 이름 규칙으로 읽는다.
+MAX_RECIPES = 6
+TOP_FILES += tuple(f"Recipe{n}-{f}.ini" for n in range(3, MAX_RECIPES + 1) for f in ("Zones", "OpticPreset", "OpticsPreset"))
 #: 하위 폴더 — 그 안의 *.ini 만(한 단계).
-SUB_DIRS = ("Zones", "Recipe2-Zones", "TrainData")
+SUB_DIRS = ("Zones", "Recipe2-Zones") + tuple(f"Recipe{n}-Zones" for n in range(3, MAX_RECIPES + 1)) + ("TrainData",)
+#: Zone 파일이 들어 있는 하위 폴더 접두(레시피 1 · 2 · 3 …) — 레시피 번호 순.
+ZONE_PRES = ("Zones/", "Recipe2-Zones/") + tuple(f"Recipe{n}-Zones/" for n in range(3, MAX_RECIPES + 1))
 FOCUS_REL = "FocusMapping/FocusMapping.ini"
 #: 그리지 않는 키(어느 파일이든) — 카메라 마지막 위치 · 레시피 이름 칸.
 SKIP_KEYS = {"lastcam", "lastcamzoom", "recipe name"}
@@ -37,11 +42,11 @@ SKIP_KEYS = {"lastcam", "lastcamzoom", "recipe name"}
 #: ExtraScanLength, NominalHeight)은 설정으로 남긴다.
 MEASURE_RE = re.compile("|".join((
     r"^(Params_AlignRTP|AlignRtp)\.ini/.*/Rotate_Wafer$",
-    r"^(Recipe2-)?Optics?Preset\.ini/.*/(FocusPosAboveChuck|Zwafer|LightSrc(Ref|Dif|Dif2)_NominalGL|Id)$",
+    r"^(Recipe\d+-)?Optics?Preset\.ini/.*/(FocusPosAboveChuck|Zwafer|LightSrc(Ref|Dif|Dif2)_NominalGL|Id)$",
     r"^Params_SystemInfo\.ini/.*/(DistortionPath|GainPath|OffsetPath|LastModifyTime)$",
     r"^Params_WaferInfo\.ini/.*/ScanResultsPath$",
     r"^TrainData/.*/ChuckPos[XY]$",
-    r"^(Recipe2-)?Zones\.ini/MskPixelCount/",
+    r"^(Recipe\d+-)?Zones\.ini/MskPixelCount/",
 )), re.I)
 #: 그룹(화면 순서) — (이름, 파일 판정, 접힘). Zones 두 그룹의 이름은 레시피 이름으로 바꾼다(`zone_group_name`).
 GROUPS: Tuple[Tuple[str, object, bool], ...] = (
@@ -49,9 +54,13 @@ GROUPS: Tuple[Tuple[str, object, bool], ...] = (
     ("검출 (RTP)", lambda r: r == "RTP.txt", False),
     ("Zones", lambda r: r.startswith("Zones/"), False),
     ("Zones (Recipe 2)", lambda r: r.startswith("Recipe2-Zones/"), False),
+    ("Zones (Recipe 3)", lambda r: r.startswith("Recipe3-Zones/"), False),
+    ("Zones (Recipe 4)", lambda r: r.startswith("Recipe4-Zones/"), False),
+    ("Zones (Recipe 5)", lambda r: r.startswith("Recipe5-Zones/"), False),
+    ("Zones (Recipe 6)", lambda r: r.startswith("Recipe6-Zones/"), False),
     ("Global RTP", lambda r: r in ("GlobalRTP.ini", "DefectsClustering.ini"), False),
     ("Focus · Alignment", lambda r: r in (FOCUS_REL, "AlignRtp.ini", "Params_AlignRTP.ini"), True),
-    ("광학", lambda r: r in ("OpticPreset.ini", "Recipe2-OpticPreset.ini", "OpticsPreset.ini", "Recipe2-OpticsPreset.ini"), True),
+    ("광학", lambda r: re.fullmatch(r"(Recipe\d+-)?Optics?Preset\.ini", r) is not None, True),
     ("System", lambda r: r in ("Params_SystemInfo.ini", "Params_WaferInfo.ini", "WaferType.ini"), True),
     ("Teaching", lambda r: r.startswith("TrainData/"), True),
 )
@@ -288,8 +297,8 @@ def _group_of(rel: str) -> Optional[Tuple[int, str, bool]]:
 def _struct(files: Dict[str, str]) -> Dict[int, "collections.OrderedDict"]:
     """장비 하나의 스냅숏 → {그룹 번호: {(파일, zone 소문자): {zone, algs: {alg: {키 식별: (키, 값, 주석)}}}}}."""
     G: Dict[int, collections.OrderedDict] = {i: collections.OrderedDict() for i in range(len(GROUPS))}
-    order = {"Zones/": [z.lower() for z in zone_order(files.get("Zones.ini", ""))],
-             "Recipe2-Zones/": [z.lower() for z in zone_order(files.get("Recipe2-Zones.ini", ""))]}
+    order = {pre: [z.lower() for z in zone_order(files.get("Zones.ini" if pre == "Zones/" else pre.replace("/", ".ini"), ""))]
+             for pre in ZONE_PRES}
 
     def add(gi, file, zone, alg, k, v, n):
         z = G[gi].setdefault((file, (zone or "").lower()), {"zone": zone, "algs": collections.OrderedDict()})
@@ -299,7 +308,7 @@ def _struct(files: Dict[str, str]) -> Dict[int, "collections.OrderedDict"]:
             ident, i = f"{k}#{i}", i + 1
         a[ident] = (k, v, n)
 
-    zone_files: Dict[str, list] = {"Zones/": [], "Recipe2-Zones/": []}
+    zone_files: Dict[str, list] = {pre: [] for pre in ZONE_PRES}
     for rel in sorted(files):
         g = _group_of(rel)
         if g is None:
@@ -329,7 +338,7 @@ def _struct(files: Dict[str, str]) -> Dict[int, "collections.OrderedDict"]:
 def _file_items(rel: str, text: str) -> Dict[Tuple, Tuple[str, str]]:
     """이력 비교용 — 파일 하나의 {(섹션, 알고리즘, 키 식별): (값, 표시 이름)}. 같은 키가 겹치면 #2 · #3."""
     out: Dict[Tuple, Tuple[str, str]] = {}
-    zone_pre = next((p for p in ("Zones/", "Recipe2-Zones/") if rel.startswith(p)), None)
+    zone_pre = next((p for p in ZONE_PRES if rel.startswith(p)), None)
     rows = [r for r in (ln.split(SEP) for ln in text.splitlines()) if len(r) == 5]
     zn = None
     if zone_pre:
@@ -414,8 +423,10 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
         for gi, (gname, _m, fold) in enumerate(GROUPS):
             if gname == "Zones" and rn:
                 gname = f"Zones — {rn[0]}"
-            elif gname == "Zones (Recipe 2)" and len(rn) > 1:
-                gname = f"Zones — {rn[1]}"
+            else:
+                m = re.fullmatch(r"Zones \(Recipe (\d+)\)", gname)
+                if m and len(rn) >= int(m.group(1)):
+                    gname = f"Zones — {rn[int(m.group(1)) - 1]}"
             zkeys = _ounion([list(S[d][gi].keys()) for d in devs])
             zones_out = []
             for zk in zkeys:

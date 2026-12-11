@@ -240,3 +240,21 @@ def test_small_runs_do_not_inflate_the_per_report_estimate():
     small = {}
     collect.record_eta(small, "incremental", 3, 3.0, 1.0)
     assert collect.estimate_sec(small["eta"], "refresh", 10) == (11, False)   # 작은 기록뿐이면 그것으로
+
+
+def test_third_recipe_zones_are_read_and_get_their_own_group(tmp_path):
+    """레시피가 셋(Align|x20|x10)이면 `Recipe3-Zones/` 도 읽고 'Zones — <레시피 3 이름>' 그룹이 생긴다(12/11)."""
+    wd = tmp_path / "w"
+    (wd / "Recipe3-Zones").mkdir(parents=True)
+    (wd / "Zones").mkdir()
+    (wd / "Zones" / "A.ini").write_text("[General]\nZoneName=A\n[Surface]\nMinSize=1\n")
+    (wd / "Recipe3-Zones" / "Z.ini").write_text("[General]\nZoneName=Z\n[Surface]\nMinSize=9\n")
+    (wd / "Recipe3-Zones.ini").write_text("[ALGName]\nz=Z\n")
+    (wd / "MultiRecipe.ini").write_text("[Scan]\nrecipe_1=-1,Align,-1,0\nrecipe_2=-1,x20,-1,0\nrecipe_3=-1,x10,-1,0\n")
+    raw = params.read_wafer_files(str(wd))
+    assert "Recipe3-Zones/Z.ini" in raw and "Recipe3-Zones.ini" in raw
+    st = params.empty_store()
+    params.put(st, "dev:AOI-1|a.htm", dev="AOI-1", job="J", setup="", t="2026-12-10 08:00", report="a.htm", files=params.snapshot(raw))
+    assert st["snaps"]["dev:AOI-1|a.htm"]["rn"] == ["Align", "x20", "x10"]
+    J, P = _meta(st)
+    assert "Zones — x10" in {P[g[0]] for g in J["g"]}
