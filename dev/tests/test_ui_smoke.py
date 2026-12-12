@@ -535,3 +535,125 @@ def test_perf_test_card_runs_off_the_ui_thread_and_blocks_other_jobs(window, sty
     src = Path(cp.perf_worker.__file__).read_text(encoding="utf-8")       # (위에서 워커 클래스를 대역으로 바꿨으니 파일로 본다)
     assert "browser=perf_test.open_in_browser" in src                     # 워커 스레드에서 표준 라이브러리로 연다(Qt 호출 아님)
     assert "QDesktopServices" not in Path(perf_test.__file__).read_text(encoding="utf-8")
+
+
+def test_plan_lookups_run_one_at_a_time_and_dates_wait_for_a_pause(window, styled_qapp, monkeypatch):
+    """12/13 L1: 계획 조회는 한 번에 하나 — 도는 중에 또 바뀌면 끝난 뒤 최신 것 한 번만. 날짜 칸은 멈춘 뒤 0.3초에 한 번."""
+    import threading
+    from PyQt6.QtCore import QDate
+    from aoi_capacity import collect, i18n
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    page = window.collect_page
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    real, gate, live, peak = collect.plan_run, threading.Event(), [0], [0]
+    lock = threading.Lock()
+
+    def slow(cfg, **k):
+        with lock:
+            live[0] += 1
+            peak[0] = max(peak[0], live[0])
+        gate.wait(5)
+        try:
+            return real(cfg, **k)
+        finally:
+            with lock:
+                live[0] -= 1
+
+    monkeypatch.setattr(cp.collect, "plan_run", slow)
+    for _ in range(5):
+        page.refresh_plan()
+    assert page._plan_again and page._plan.text() == i18n.KO.COLLECT_PLAN_LOADING
+    gate.set()
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.3)
+    assert peak[0] == 1                                     # 겹쳐 돈 적이 없다
+    assert page._plan_worker is None and not page._plan_again
+    assert page._plan.text() not in ("", i18n.KO.COLLECT_PLAN_LOADING)
+
+    page._mode = "range"                                    # 캐시 없는 가짜 NAS 라 카드는 잠겨 있다 — 날짜 칸 연결만 본다
+    page._r_from.setDate(page._r_from.date().addDays(-1))
+    assert page._plan_timer.isActive() and page._plan_worker is None    # 바로 읽지 않는다
+    _pump(styled_qapp, cp.PLAN_DEBOUNCE_MS / 1000 + 0.15)
+    page.wait_for_plan()
+    assert page._plan_worker is None
+    page._mode = "normal"
+
+
+def test_plan_failure_says_so_instead_of_an_empty_line(window, styled_qapp, monkeypatch):
+    """12/13 L1: 계획을 못 읽으면 빈칸이 아니라 '못 읽음' 한 줄."""
+    from aoi_capacity import i18n
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    page = window.collect_page
+    page.wait_for_plan()
+
+    def boom(cfg, **k):
+        raise OSError("cache locked")
+
+    monkeypatch.setattr(cp.collect, "plan_run", boom)
+    page.refresh_plan()
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    assert page._plan.text() == i18n.KO.COLLECT_PLAN_FAILED
+
+
+def test_stop_during_html_says_it_finishes_the_page_and_the_result_says_so(window, styled_qapp):
+    """12/13 L2: 화면 만들기 · 배포 중의 중지는 '화면은 마저 만들고 남은 배포는 건너뜀' — 멈추는 중에도 지금 단계는 흐린 줄, 끝 문구에도 남는다."""
+    from aoi_capacity import i18n
+    from aoi_capacity.workers.collector import CollectResult
+
+    ov = window.overlay
+    ov.show_overlay("수집")
+
+    class W:
+        phase = "html"
+        stopped = False
+
+        def isRunning(self):
+            return True
+
+        def stop(self):
+            self.stopped = True
+
+    fake = W()
+    window._worker = fake
+    window._stop_collect()
+    assert fake.stopped and ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH
+    ov.set_progress(0, 0, "캐시 저장 중")
+    assert ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH and ov._detail.text() == "캐시 저장 중"
+    fake.phase = "collect"
+    ov.show_overlay("수집")
+    window._stop_collect()
+    assert ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE
+    window._worker = None
+    ov.hide_overlay()
+
+    shown = []
+    window.collect_page.show_done = lambda text: shown.append(text)
+    window._on_collect_done(window._collect_token, CollectResult(rows=1, devices=1, stop_late=True))
+    assert shown and shown[0].endswith(i18n.KO.COLLECT_DONE_STOP_LATE)
+
+
+def test_startup_update_check_does_not_interrupt_a_running_collect(window, styled_qapp, monkeypatch):
+    """12/13 L3: 수집 중에 시작 확인이 새 버전을 찾으면 묻지 않고 배지만. 확인이 실패해도 수집 덮개를 닫지 않는다."""
+    from aoi_capacity.ui import main_window as mw
+
+    asked = []
+    monkeypatch.setattr(mw.sheets, "ask", lambda _w, title, body: asked.append(body) or mw.SB.No)
+    monkeypatch.setattr(mw.sheets, "info", lambda *a: None)
+    monkeypatch.setattr(mw.MainWindow, "_updater", staticmethod(lambda: type("U", (), {"is_git_checkout": staticmethod(lambda: False)})))
+    monkeypatch.setattr(mw.MainWindow, "is_collecting", lambda self: True)
+    info = {"sha": "b" * 40, "message": "", "current": True, "repo": "r", "branch": "main"}
+    window._update_worker = mw._UpdateWorker(window._update_token, "check")
+    window._on_update_checked(window._update_token, False, ("update", info))
+    assert asked == [] and window.nav.update_text() == "새 버전 bbbbbbb 받기"
+
+    window.overlay.show_overlay("수집")
+    window._on_update_failed(window._update_token, "boom")
+    assert window.overlay.isVisible()                      # 확인 실패는 수집 덮개를 건드리지 않는다
+    window._update_worker = mw._UpdateWorker(window._update_token, "apply", info=info)
+    monkeypatch.setattr(mw.sheets, "error", lambda *a: None)
+    window._on_update_failed(window._update_token, "boom")
+    assert not window.overlay.isVisible()                  # 적용 실패는 자기 덮개를 닫는다

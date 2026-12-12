@@ -34,6 +34,7 @@ from .settings_page import SettingsPage
 MAX_LOG_LINES = 1000
 K = i18n.KO
 log = logging.getLogger("aoi.ui")
+PLAN_DEBOUNCE_MS = 300                                    # 날짜 칸이 멈춘 뒤 계획을 다시 볼 때까지(12/13 L1)
 
 #: 상황 카드의 열쇠 → 워커 인자(full, backfill, recover). refresh 는 prefs.refresh_window_days 로 간다(D60).
 #: 11/25: '전체 다시 만들기'(rebuild) 카드는 없앴다(사용자: "안 할 것 같아") — CLI `--rebuild-all` 만 남는다.
@@ -92,7 +93,8 @@ class _PlanWorker(QThread):
         try:
             plan = collect.plan_run(cfg, full=full, backfill=backfill, recover=recover)
             n_rec = collect.plan_run(cfg, recover=True).recover_reports
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - 화면에는 '못 읽음' 한 줄, 사유는 로그로(12/13 L1)
+            log.warning("plan_run failed", exc_info=True)
             plan, n_rec = None, None
         self.result.emit(token, plan, n_rec)
 
@@ -405,6 +407,11 @@ class CollectPage(QWidget):
         self._running = False
         self._plan_token = 0
         self._plan_worker: Optional[_PlanWorker] = None
+        self._plan_again = False                              # 12/13 L1: 조회 중에 또 바뀌면 끝난 뒤 최신 것 한 번만 다시 — 스레드를 겹쳐 띄우지 않는다
+        self._plan_timer = QTimer(self)                       # 날짜 칸은 멈춘 뒤 0.3초에 한 번만 조회(칸마다 캐시를 두 번 읽던 것)
+        self._plan_timer.setSingleShot(True)
+        self._plan_timer.setInterval(PLAN_DEBOUNCE_MS)
+        self._plan_timer.timeout.connect(self.refresh_plan)
         self._mode = "normal"
         self._first_run = False
         self._done_text = ""                                  # 11/25 QT-11: 방금 끝난 수집 — 실행 줄을 '✓ 수집 완료 [결과 열기] [다시 수집]' 으로
@@ -698,8 +705,8 @@ class CollectPage(QWidget):
         self._b_out.clicked.connect(self._browse_out)
         self._refresh_days.valueChanged.connect(self._on_refresh_days)
         for w in (self._r_from, self._r_to):
-            w.dateChanged.connect(lambda _d: self._mode == "range" and self.refresh_plan())
-        self._b_from.dateChanged.connect(lambda _d: self._mode == "backfill" and self.refresh_plan())
+            w.dateChanged.connect(lambda _d: self._mode == "range" and self._plan_timer.start())
+        self._b_from.dateChanged.connect(lambda _d: self._mode == "backfill" and self._plan_timer.start())
         self._out.editingFinished.connect(self._apply_out)
         self._b_fl_run.clicked.connect(self._on_fail_logs)
         self._b_fl_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self._fl_out.text().strip())))
@@ -1002,41 +1009,74 @@ class CollectPage(QWidget):
         if bdays:
             cfg["backfill_days"] = bdays
         self._cards["backfill"].set_texts(what=K.MODE_BACKFILL_WHAT_FMT.format(days=bdays or int(p.backfill_days)))
+        self._plan_timer.stop()
         self._plan_token += 1
-        token = self._plan_token
         self._plan.setText(K.COLLECT_PLAN_LOADING)
+        if self._plan_running():                        # 12/13 L1: 하나만 돌린다 — 끝나면 그때의 최신 설정으로 한 번 더
+            self._plan_again = True
+            return
+        self._start_plan(cfg)
+
+    def _start_plan(self, cfg: Optional[dict] = None) -> None:
+        if cfg is None:
+            cfg = prefs.to_collect_cfg(prefs.load())
+            bdays = self.backfill_days()
+            if bdays:
+                cfg["backfill_days"] = bdays
+        self._plan_again = False
         full, backfill, recover = self.options()
-        w = _PlanWorker(token, cfg, full, backfill, recover, self)
+        w = _PlanWorker(self._plan_token, cfg, full, backfill, recover, self)
         w.result.connect(self._on_plan)
         w.finished.connect(lambda w=w: self._plan_done(w))
         self._plan_worker = w
         w.start()
 
+    def _plan_running(self) -> bool:
+        w = self._plan_worker
+        if w is None:
+            return False
+        try:
+            return w.isRunning()
+        except RuntimeError:                            # 이미 삭제된 래퍼
+            self._plan_worker = None
+            return False
+
     def _plan_done(self, w: "_PlanWorker") -> None:
         # deleteLater 뒤에도 self._plan_worker 가 죽은 래퍼를 쥐고 있으면 closeEvent 의 isRunning() 이
         # RuntimeError 를 내고 PyQt 가 qFatal 로 프로세스를 죽인다(Linux CI 에서 실측). 참조를 먼저 지운다.
+        # wait_for_plan 이 먼저 부르고 finished 신호가 늦게 또 부를 수 있다 — 두 번째는 아무것도 하지 않는다.
+        if getattr(w, "_aoi_done", False):
+            return
+        w._aoi_done = True
         if self._plan_worker is w:
             self._plan_worker = None
         w.deleteLater()
+        if self._plan_again and self._plan_worker is None:
+            self._start_plan()
 
     def wait_for_plan(self, ms: int = 10_000) -> None:
-        """테스트·종료용 — 진행 중인 계획 조회를 기다린다."""
-        w = self._plan_worker
-        if w is None:
-            return
-        try:
-            running = w.isRunning()
-        except RuntimeError:                            # 이미 삭제된 래퍼
-            self._plan_worker = None
-            return
-        if running:
-            w.wait(ms)
+        """테스트·종료용 — 진행 중인 계획 조회(와 그 뒤 예약된 한 번)를 기다린다."""
+        deadline = time.monotonic() + ms / 1000.0
+        while True:
+            w = self._plan_worker
+            if w is None:
+                return
+            try:
+                left = int(max(0.0, deadline - time.monotonic()) * 1000)
+                if w.isRunning() and not w.wait(left):
+                    return                              # 시간 안에 안 끝남 — 그대로 둔다
+            except RuntimeError:                        # 이미 삭제된 래퍼
+                self._plan_worker = None
+                return
+            self._plan_done(w)                          # 신호를 기다리지 않고 정리 — 예약된 조회가 있으면 여기서 시작된다
+            if time.monotonic() >= deadline:
+                return
 
     def _on_plan(self, token: int, plan, n_recover) -> None:
         if token != self._plan_token:
             return                                      # 늦게 온 옛 조회
         if plan is None:
-            self._plan.setText("")
+            self._plan.setText(K.COLLECT_PLAN_FAILED)   # 12/13 L1: 빈칸으로 두지 않는다
             self._resume.hide()
             return
         self._update_cards(plan, n_recover)
@@ -1271,6 +1311,8 @@ class CollectPage(QWidget):
 
     def shutdown(self, ms: int = 15_000) -> None:
         """창을 닫을 때 — 로그 모으기를 멈추고(지금까지 담은 것으로 zip 마무리) 기다린다. 올리는 중인 배포는 끝날 때까지 기다린다."""
+        self._plan_timer.stop()
+        self._plan_again = False
         w = self._pub_worker
         if w is not None:
             try:

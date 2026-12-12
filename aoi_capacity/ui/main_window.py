@@ -284,7 +284,8 @@ class MainWindow(QMainWindow):
 
     def _stop_collect(self) -> None:
         if self.is_collecting() and self._worker is not None:
-            self.overlay.set_stopping()
+            late = getattr(self._worker, "phase", "collect") in ("html", "publish")   # 12/13 L2: 이 단계는 화면을 마저 만든다 — 그렇게 말한다
+            self.overlay.set_stopping(i18n.KO.LOADING_STOPPING_NOTE_FINISH if late else "")
             self._worker.stop()
 
     def _is_current(self, token: int) -> bool:
@@ -329,6 +330,9 @@ class MainWindow(QMainWindow):
         toast = i18n.KO.COLLECT_DONE_TOAST_FMT.format(devices=n_dev, elapsed=dur_text(result.elapsed))
         done = i18n.KO.COLLECT_DONE_OK_FMT.format(devices=n_dev, elapsed=dur_text(result.elapsed))
         when = time.strftime("%H:%M")
+        if getattr(result, "stop_late", False):          # 12/13 L2: 중지를 눌렀는데 '완료' 만 뜨면 무시된 줄 안다
+            toast += i18n.KO.COLLECT_DONE_STOP_LATE
+            done += i18n.KO.COLLECT_DONE_STOP_LATE
         if result.published and not any(w.get("kind") == "publish_locked" for w in result.warnings):
             toast += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED                    # 10/30: 올렸다는 것도 한 줄로 — 조용히만 하면 되는지 알 수 없었다
             done += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED
@@ -446,8 +450,8 @@ class MainWindow(QMainWindow):
             self._update_info = info
             # 실행 중 확인은 묻지 않고 알림만 — 거절한 버전이 30분마다 창으로 다시 뜨지 않게
             self.nav.set_update(i18n.KO.UPDATE_NAV_FMT.format(sha=sha))
-            if getattr(self._update_worker, "periodic", False):
-                return
+            if getattr(self._update_worker, "periodic", False) or self.is_collecting():
+                return                                     # 12/13 L3: 수집 중엔 묻지 않는다 — 왼쪽 배지로만(눌러서 언제든 받기)
             if sheets.ask(self, i18n.KO.UPDATE_AVAILABLE_TITLE, body) == SB.Yes:
                 self._apply_update(info)
         elif status == "held":
@@ -506,9 +510,9 @@ class MainWindow(QMainWindow):
     def _on_update_failed(self, token: int, message: str) -> None:
         if token != self._update_token:
             return
-        self.overlay.hide_overlay()
         log.error("update failed: %s", message)
         if self._update_worker is not None and self._update_worker.mode == "apply":
+            self.overlay.hide_overlay()                    # 12/13 L3: 덮개는 '적용' 이 띄운 것만 닫는다 — 확인 실패가 수집 덮개를 닫지 않게
             upd = self._updater()
             blocked = bool(upd is not None and getattr(upd, "deps_blocked", lambda: False)())
             head = i18n.KO.UPDATE_NEEDS_NEW_BUNDLE if blocked else i18n.KO.UPDATE_FAILED
