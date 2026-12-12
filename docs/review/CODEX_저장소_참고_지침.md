@@ -21,7 +21,7 @@
 | 4 | `dev/tests/test_dashboard_browser.py` | Chromium 클릭 경로 테스트 — 지금 화면이 **어떻게 동작해야 하는지**의 실제 계약 |
 | 5 | `dev/tests/test_template_contract.py` · `test_dashboard_js.py` | 깨면 안 되는 가드(바깥 요청 0 · 용어 · 제거된 기능이 돌아오지 않기 · 애니메이션 규칙 등) |
 | 6 | `docs/design/dashboard-redesign/STATUS.md` | 9/19 디자인 시안과 지금 제품의 차이 — 시안으로 되돌리자는 제안을 피하기 위해 |
-| 참고 | `docs/review/` · `docs/audit/` · `docs/history/` | 지난 검토 · 감사 기록 — 이미 다뤄진 지적인지 확인 |
+| 참고 | `docs/review/` · `docs/history/` · `archive/`(지난 handoff · 9/20 감사, `.gz` 는 `gunzip -k`) | 지난 검토 · 감사 기록 — 이미 다뤄진 지적인지 확인 |
 
 계산 규칙(가동률 · Error · Rescan · INI 시각 · 멀티/단일 판정)은 `CLAUDE.md` '결과 화면 모델' 절과 template 의 `buildModelV3` · `fillModes` · `rcpIndex` 에 있습니다 — **검토 범위 밖**이지만, 화면 문구가 규칙을 틀리게 설명하고 있다면 그건 지적하세요.
 

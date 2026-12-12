@@ -33,3 +33,9 @@ docs/design/**/AOI 가동 현황*.html
 
 # deep-interview 스펙·상태(커밋하지 않는다)
 .omc/
+
+# Windows · 편집기 잡파일(12/13 저장소 청소 — 실수로 올라가지 않게)
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
