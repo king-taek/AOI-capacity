@@ -88,21 +88,12 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 
 ## 외부 스킬
 `.claude/skills/` 에 설치한 스킬의 출처 · 고정 커밋은 그 폴더 `README.md`. **ponytail 은 lite 또는 off** 로 쓴다(`/ponytail-review` · `/ponytail-audit` 위주) — 위 절대 규칙의 방어 코드(NAS 가드 · 범위 게이트 · STALE)는 줄일 대상이 아니다.
-graphify 는 아래 '코드 지도' 절대로 쓴다.
 10/18 추가: superpowers(작업 절차) · Addy Osmani 6개 · ECC 발췌(스킬 6 + 에이전트 `silent-failure-hunter` · `python-reviewer`) · 디자인(`ui-ux-pro-max` · `design-dna` · `frontend-design` · Emil Kowalski 4개). 목록은 `.claude/skills/README.md`.
 **스킬은 알아서 쓴다**(사용자가 초보라 자동을 원함): 읽기 · 검토 · 디버깅 · 설계 조언 스킬은 묻지 않고 쓰고 쓴 스킬 이름을 답에 한 줄 밝힌다. 여러 파일을 고치거나 지우는 스킬(`deprecation-and-migration` 실행 · `ponytail-audit` 결과 적용 · `using-git-worktrees`)만 먼저 묻는다.
 **겹칠 때 우선순위**: 이 CLAUDE.md(절대 규칙 · 화면 모델 · 모델 배분 규칙 11) → 작업 절차(superpowers) → 관점(Addy · ECC · ponytail) → 디자인 스킬(화면 규칙 → `impeccable` → 나머지).
 10/20 추가: `motion-reference`(motion-reference.takayustudio.jp 모션 사전 — 라이선스 명시 없음이라 링크만, 코드 복사 금지) — 판단(`design-motion-principles` · Emil) 다음, 구현(`gsap` · `animate-css`) 전에 이름 · 시간 · 이징만 고르는 데 쓴다.
 10/29 `deep-interview`(`/deep-interview` 로 직접 부를 때만) 는 OMC 플러그인 도구가 없어 이렇게 읽는다: `state_write`/`state_read` → `.omc/state/deep-interview.json` 을 Write/Read, `oh-my-claudecode:explore` → `Explore` 에이전트, `AskUserQuestion` 이 없으면 평범한 질문 하나, 스펙 `.omc/specs/` 는 커밋하지 않는다(`.gitignore` 의 `.omc/`), 인터뷰 뒤 실행(`omc-plan` 등)은 없고 `writing-plans` 로 이어 가거나 스펙에서 멈춘다.
 디자인 · 모션 스킬이 CDN · 웹폰트 · React 를 권해도 결과 HTML 의 '바깥 요청 0건' 규칙이 이긴다. ECC 의 토큰 설정(기본 모델 sonnet · 서브에이전트 haiku)은 가져오지 않았다 — 규칙 11 과 충돌.
-
-## 코드 지도(graphify) — 고치기 전에 먼저
-코드를 고치는 일(버그 · 기능 · 리팩터)은 파일을 열기 전에 지도부터 본다(사용자 요청 12/12 — 토큰을 아끼고 길을 잃지 않게). 문서 · 설정만 바꾸는 일은 건너뛴다.
-1. `python dev/tools/graphify_map.py` — main 푸시마다 Actions 가 올리는 `graphify-out` 브랜치의 지도를 `graphify-out/` 에 받고, 지도에 아직 없는 변경 파일을 적는다. 목록의 파일은 직접 읽거나 `--build`(이 작업 폴더로 다시 만듦, 10초 남짓). 네트워크가 없으면 `--offline` · `--build`.
-2. 고칠 함수에서 영향 범위를 잡는다: `graphify affected "함수()"`(부르는 쪽 2단계) · `graphify callers 함수` · `graphify tests 함수`(돌릴 테스트) · `graphify def 이름` · 모르는 곳은 `graphify query "단어 몇 개" --budget 1500`. 그다음 **나온 파일:줄만** 연다 — 파일 통독 · 저장소 전체 grep 부터 하지 않는다.
-3. 지도는 AST 라 동적 호출 · 문자열 키 일부를 놓친다(`callers` 는 rg 로 다시 보고 graph-miss 를 따로 적는다). 결과 화면 JS 는 `_template_inline.js:줄` 로 나온다 — 그 파일은 없고 template.html 의 스크립트이니 함수 이름으로 찾는다. 절대 규칙(NAS 쓰기 · 범위 게이트)은 지도와 별개로 가드 테스트로 확인한다.
-4. 답과 PR 본문에 한 줄: `지도: main abc1234 · affected "X()" → 파일 n개` 처럼 무엇을 물어 무엇을 열었는지.
-`graphify` 명령은 개발 PC 에만 `pip install graphifyy`(requirements 에 넣지 않는다). 지도는 `--code-only`(docs/ · .claude/ 는 `.graphifyignore`), `graphify_build.py` 가 인라인 JS 까지 넣는다. graphify-out/ 은 main 에 커밋하지 않는다.
 
 ## 레이아웃
 - `main.py`(진입), `aoi_capacity/`(앱: `collect.py`, `cli.py`, `devices.py`, `scope.py`, `nas_guard.py`, `i18n/`, `utils/`, `workers/`,
@@ -385,7 +376,7 @@ bool 은 문자열을 엄격 판정 — `bool("false")` 없음)은 **경고 + �
 CI 는 `.github/workflows/tests.yml`(이름 `tests`, main 푸시·PR) — `core` 잡이 전체 스위트(Linux · Qt offscreen · Node 22), `browser` 잡이 `-m browser`(Playwright Chromium), `progress-doc` 잡(PR 만)이 merge-base→HEAD 에 코드 변경이 있으면 `진행상황.md` 동반을 요구한다(`dev/tools/progress_doc_check.py`, S14).
 이 워크플로의 성공이 업데이터의 배포 조건(D61)이므로 이름·파일명을 바꾸면 `updater.py` 도 같이 바꾼다. `test_progress_doc.py` 는 CLAUDE.md 의 숫자(수집 범위 대수 · OUT_COLS 열 수 · ROW_SCHEMA_VERSION · MODEL_VERSION · 원인 규칙 수 · 표기명 수)를 코드와 대조한다(S18) — 숫자를 바꾸면 이 파일도.
 보관물은 `archive/`(D62: `git mv` + 큰 것은 gzip + `archive/SHA256SUMS`, 가드 `test_archive.py`) — 지우지 않고 옮긴다. 옛 샘플 두 장은 `dev/samples/` 에서 gzip(원본 sha 는 `test_sample_rows.py` 가 확인).
-dev 의존성은 `dev/requirements-dev.txt`(pyyaml · playwright — 런타임 `requirements.txt` 에는 넣지 않는다). 테스트는 저장소 안 파일을 다시 쓰지 않는다(S04 — `design_bundle.py` 는 출력 경로를 인자로 받고 `graphify_build.py` · `graphify_map.py` 는 무시된 `graphify-out/` 에만 쓰며, 가드가 전후 지문을 비교한다).
+dev 의존성은 `dev/requirements-dev.txt`(pyyaml · playwright — 런타임 `requirements.txt` 에는 넣지 않는다). 테스트는 저장소 안 파일을 다시 쓰지 않는다(S04 — `design_bundle.py` 는 출력 경로를 인자로 받고, 가드가 전후 지문을 비교한다).
 보관 샘플에서 행을 꺼낼 때는 `dev/tests/sample_rows.py`(이름 기반 열 복원·풀 검증), 집계 수치를 잴 때는 `python dev/tools/measure.py <샘플> [--design-rules]`(새 모델의 장비-일 합과 일별 평균 가동률),
 단계별 전후는 `dev/samples/ledger_2026-09-18.md` 에 적는다 — 예상치에 맞추어 규칙·테스트를 고치지 않는다.
 테스트는 실제 pip·네트워크를 절대 실행하지 않는다(`test_updater.py` 의 autouse 가드). 유일한 예외는 `test_dashboard_js.py` —

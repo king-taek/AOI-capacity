@@ -1,7 +1,7 @@
-# AOI 화면 검토 — 저장소 · graphify 참고 지침 (Codex 용, 보조 문서)
+# AOI 화면 검토 — 저장소 참고 지침 (Codex 용, 보조 문서)
 
 > 먼저 받은 `CODEX_화면검토_지침.md`(4단계: 둘러보기 → 질문 → 예시 3개 → handoff)를 그대로 따르되,
-> **첨부 HTML 만 보지 말고 아래 저장소와 코드 지도를 함께 참고**하세요. 목적은 두 가지입니다.
+> **첨부 HTML 만 보지 말고 아래 저장소를 함께 참고**하세요. 목적은 두 가지입니다.
 > ① 이미 사용자가 정한 것(결정 D01~D78)을 거스르는 제안을 하지 않기 ② handoff 에서 고칠 위치를 **함수 · 선택자 · 가드 테스트 이름**으로 정확히 가리키기.
 
 ## 1. 저장소
@@ -25,27 +25,7 @@
 
 계산 규칙(가동률 · Error · Rescan · INI 시각 · 멀티/단일 판정)은 `CLAUDE.md` '결과 화면 모델' 절과 template 의 `buildModelV3` · `fillModes` · `rcpIndex` 에 있습니다 — **검토 범위 밖**이지만, 화면 문구가 규칙을 틀리게 설명하고 있다면 그건 지적하세요.
 
-## 3. graphify 코드 지도
-
-main 에 푸시될 때마다 GitHub Actions(`.github/workflows/graphify.yml`)가 코드 지도를 다시 만들어 **`graphify-out` 브랜치**에 올립니다(커밋 하나로 덮어씀, main 에는 들어가지 않음).
-
-- 위치: https://github.com/king-taek/AOI-capacity/tree/graphify-out
-  - `GRAPH_REPORT.md` — 요약 · 커뮤니티(묶음)별 허브. **여기부터** 읽으세요
-  - `graph.json` — 노드(파일 · 함수 · 클래스) · 엣지(호출 · import · 포함), 신뢰도 표시(EXTRACTED / INFERRED)
-  - `graph.html` · `GRAPH_TREE.html` — 브라우저로 여는 그래프 · 트리 보기
-- **template.html 의 인라인 JS 함수도 들어 있습니다**(`dev/tools/graphify_build.py` 가 `<script>` 를 잠깐 `_template_inline.js` 로 빼서 분석) — 그래프에서 파일 이름이 `_template_inline.js` 로 보이는 노드가 화면 함수입니다.
-- 신선도: `GRAPH_REPORT.md` 의 `Built from commit:` 이 main 의 최신 SHA 와 같은지 확인하세요. 다르면 아래로 직접 만들어도 됩니다(API 키 · 네트워크 불필요, AST 만):
-  ```
-  pip install "graphifyy[sql]"
-  python dev/tools/graphify_build.py --out <임시 폴더>     # 저장소 안에 쓰지 않도록 임시 폴더 지정
-  ```
-
-### graphify 로 할 일
-1. 개선 후보마다 **그 화면을 그리는 함수**를 찾고(예: 레시피 탭 → `rcpHtml`), 그 함수를 **누가 부르고 무엇을 부르는지** 엣지로 확인 → handoff 의 '관련 함수' 와 '같이 바뀌는 곳' 에 적기.
-2. 같은 CSS 클래스 · 도우미(`barsHtml` · `segHtml` · `modeBar` · `scanRange` · `jobNm` 등)를 여러 화면이 같이 쓰는지 확인 → 한 화면만 고치려다 다른 화면이 바뀌는 제안이면 그 사실을 적기.
-3. 커뮤니티 묶음으로 "화면 렌더 · 애니메이션 엔진(morph · Flip · navGo) · 모델 · 수집기" 경계를 파악하고, **애니메이션 엔진 쪽 변경**이 필요한 제안은 크기를 L 로 표시.
-
-## 4. 화면 함수 지도 (template.html, 빠른 진입점)
+## 3. 화면 함수 지도 (template.html, 빠른 진입점)
 
 | 화면 | 함수 | 비고 |
 |---|---|---|
@@ -59,16 +39,15 @@ main 에 푸시될 때마다 GitHub Actions(`.github/workflows/graphify.yml`)가
 | 팝업 덱 | `popupsHtml` · `stackbarHtml` · `layoutDeck` · `liftFront` | `POPUP_ORDER` 고정, z-index 겹침 |
 | 렌더 엔진 | `render` · `morphChildren` · `flipAfter` · `enterView` · `runRolls` | 바꾸면 전 화면에 영향 |
 
-## 5. handoff 에 추가로 적을 것
+## 4. handoff 에 추가로 적을 것
 
 `CODEX_화면검토_지침.md` 4단계 형식에 아래를 더하세요.
 
-- 각 개선안의 **관련 함수 · CSS 선택자 · data-key** (graphify 로 확인한 호출 관계 포함)
+- 각 개선안의 **관련 함수 · CSS 선택자 · data-key** (그 함수를 누가 부르고 무엇을 부르는지 포함)
 - **영향 받는 가드 테스트**(파일 · 테스트 이름)와, 그 테스트를 **바꿔야 하는지 / 새로 필요한지**
 - 관련 결정 번호(예: “D77 유지 — 가동률 줄 없음”, “D72 헤더 기간과 충돌 없음”)
-- 기준 커밋: handoff 를 쓸 때 본 main SHA 와 graphify 의 `Built from commit`
+- 기준 커밋: handoff 를 쓸 때 본 main SHA
 
-## 6. 하지 말 것 (추가)
+## 5. 하지 말 것 (추가)
 - 저장소에 쓰기(커밋 · 브랜치 · PR · 이슈 · 코멘트)
-- `graphify-out` 브랜치나 산출물을 main 에 넣자는 제안(업데이터가 main SHA 를 보므로 헛 업데이트가 생김)
 - 수집기(`aoi_capacity/collect.py` 등) · 업데이터 변경 제안 — 이번 범위는 결과 HTML 화면

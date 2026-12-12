@@ -33,7 +33,7 @@ def test_staging_real_tree_passes_verification_and_top_level_equals_allow_list(t
     assert updater._verify_staged(staging) == ""
     assert {p.name for p in staging.iterdir()} == _ALLOW
     for gone in ("dev", "docs", ".git", "CLAUDE.md", "README.md", "pytest.ini", "scripts/build.py",
-                 "scripts/internal", ".claude", "진행상황.md", ".graphifyignore"):
+                 "scripts/internal", ".claude", "진행상황.md", ".someignore"):
         assert not (staging / gone).exists(), gone
     assert not list(staging.glob("*.png"))
     assert (staging / "scripts" / "run_aoi.bat").is_file() and (staging / "scripts" / "collect_sample.py").is_file()
@@ -51,7 +51,7 @@ def _fake_repo(root: Path) -> Path:
         "aoi_capacity/utils/updater.py": "x", "aoi_capacity/assets/devices.default.csv": "n\n",
         "aoi_capacity/__pycache__/m.cpython-311.pyc": "junk", "aoi_capacity/stray.log": "junk", "aoi_capacity/old.bak": "junk",
         "scripts/run_aoi.bat": "x", "scripts/collect_sample.py": "x", "scripts/build.py": "dev", "scripts/internal/tool.py": "dev",
-        "진행상황.md": "68KB", "v6home.png": "664KB", "v6cmp.png": "x", ".graphifyignore": "x", "CLAUDE.md": "x", "README.md": "x",
+        "진행상황.md": "68KB", "v6home.png": "664KB", "v6cmp.png": "x", ".someignore": "x", "CLAUDE.md": "x", "README.md": "x",
         "pytest.ini": "x", ".gitignore": "x", "random_new_root_file.txt": "x", "notes.docx": "x",
         "dev/tests/test_a.py": "x", "docs/design/a.html": "x", ".github/workflows/tests.yml": "x",
         ".claude/settings.json": "x", ".pytest_cache/v/x": "x", "build/out.bin": "x", "dist/a.zip": "x",
