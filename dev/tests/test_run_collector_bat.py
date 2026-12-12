@@ -25,6 +25,20 @@ def test_run_collector_bat_starts_main_py_from_the_checkout_root():
     assert 'start "" "%PYW%" "%MAIN%"' in bat                                  # 창만 뜨고 콘솔은 남지 않는다
 
 
+def test_run_collector_bat_launches_the_python_that_passed_the_check():
+    # py ↔ pyw(PATH 의 python ↔ pythonw)는 다른 설치일 수 있다 — 확인한 python 의 sys.executable 옆 pythonw.exe 로 띄운다(PR 24 리뷰)
+    bat = _bat()
+    found = bat.split(":found", 1)[1].split(":debug", 1)[0]
+    check = found.index('-c "import PyQt6.QtWidgets"')
+    resolve = found.index('call "%PY%" -c "import sys;print(sys.executable)"')
+    derive = found.index('set "PYW=%%~dpIpythonw.exe"')
+    launch = found.index('start "" "%PYW%" "%MAIN%"')
+    assert check < resolve < derive < launch
+    assert 'if not exist "%PYW%" goto launch_console' in found               # 옆에 pythonw 가 없으면
+    fallback = found.split(":launch_console", 1)[1]
+    assert 'start "" "%PY%" "%MAIN%"' in fallback                             # 확인한 그 python 으로(콘솔은 남는다)
+
+
 def test_run_collector_bat_picks_python_in_order():
     bat = _bat()
     order = ['"%~dp0..\\..\\python\\python.exe"', "\\.venv\\Scripts\\python.exe", "\\venv\\Scripts\\python.exe",

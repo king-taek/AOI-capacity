@@ -47,7 +47,18 @@ exit /b %errorlevel%
 if /i "%~1"=="debug" goto debug
 "%PY%" -c "import PyQt6.QtWidgets" >nul 2>&1
 if errorlevel 1 goto no_pyqt
+REM Start the same runtime that passed the check: "py" and "pyw" (or python and pythonw on PATH) can be different installs.
+set "PYEXE="
+for /f "usebackq delims=" %%I in (`call "%PY%" -c "import sys;print(sys.executable)"`) do set "PYEXE=%%I"
+if not defined PYEXE goto launch_console
+for %%I in ("%PYEXE%") do set "PYW=%%~dpIpythonw.exe"
+if not exist "%PYW%" goto launch_console
 start "" "%PYW%" "%MAIN%"
+exit /b 0
+
+:launch_console
+REM No pythonw.exe next to the checked Python: run the checked one itself (a console window stays open).
+start "" "%PY%" "%MAIN%"
 exit /b 0
 
 :debug
