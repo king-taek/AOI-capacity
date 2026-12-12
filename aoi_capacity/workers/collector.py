@@ -58,6 +58,7 @@ class CollectResult:
     cache_status: str = collect.CACHE_OK                 # ok · missing · corrupt(원본은 .bad-<시각> 으로 보존됨)
     published_full: str = ""                             # 전체 배포를 올린 폴더(끝까지 올렸을 때만, 10/30)
     published: str = ""                                  # LOT 추적을 올린 배포 폴더(끝까지 올렸을 때만, 10/30) — 꺼짐이거나 실패면 빈 값
+    stop_late: bool = False                              # 12/13 L2: 화면 만들기 · 배포 중에 중지를 눌렀다 — 화면은 끝까지 만들고 남은 배포만 건너뜀
 
     @property
     def state(self) -> str:
@@ -226,7 +227,8 @@ class CollectorWorker(QThread):
         result = CollectResult(rows=len(rows), devices=len(dev_meta), dev_meta=dev_meta, errors=errors, html_path=path,
                                elapsed=time.time() - started, warnings=warnings, cache_status=cache_status,
                                published=str(pub.get("dir", "")) if pub.get("ok") or pub.get("locked") else "",
-                               published_full=str(pub.get("full_dir", "")) if pub.get("full_ok") or pub.get("full_locked") else "")
+                               published_full=str(pub.get("full_dir", "")) if pub.get("full_ok") or pub.get("full_locked") else "",
+                               stop_late=self._stop.is_set())
         for line in result.warning_lines:                 # 로그에도 남긴다 — 시트를 닫아도 사유가 보이게
             self.signals.log.emit(tok, line)
         self.signals.done.emit(tok, result)
