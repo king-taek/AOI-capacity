@@ -6,9 +6,12 @@ SHA 를 받아 현재 SHA 와 비교하고, 다르면 UI 가 안내한다. 동�
 
 **적용은 "완성·검증된 트리만" 한다** — 새 트리를 통째로 만들어 바꾸므로 상류에서 삭제된 파일이 실제로 사라지고,
 중간에 실패해도 구버전과 ``VERSION`` 이 그대로 남는다.
-- **exe 모드**(런처가 ``AOI_APP_HOME`` 을 넘겨준 경우): ``app.new.part`` 에 만들고 검증 후 ``app.new`` 로 rename. 실제 교체는
-  다음 실행 때 런처(``scripts/exe_launcher.py``)가 한다. 새 requirements 는 동봉 파이썬에 먼저 설치하고, 실패하면 적용하지 않는다.
-- **비-exe**(개발 클론이 아닌 loose 폴더): 제자리에 항목 단위로 적용 — 항목마다 저널(prepared → old_moved → new_moved)을
+- **배포 폴더**(런처 ``run_aoi.bat`` 이 ``AOI_APP_HOME`` 을 넘겨준 경우): ``app.new.part`` 에 만들고 검증 후 ``app.new`` 로 rename.
+  실제 교체는 다음 실행 때 ``run_aoi.bat`` 이 한다(``app`` → ``app.old``, ``app.new`` → ``app``, ``app\\.boot_pending`` 표식).
+  새 버전이 창까지 뜨면 ``confirm_boot`` 가 표식과 ``app.old`` 를 치우고, 못 뜨면 다음 실행의 bat 이 ``app.old`` 로 되돌리며
+  그 SHA 를 ``update_bad.txt`` 에 남긴다 — 그 SHA 는 다시 제안하지 않는다(``bad_sha``). 새 requirements 는 동봉 파이썬에
+  먼저 설치하고, 실패하면 적용하지 않는다.
+- **배포 폴더가 아닌 곳**(개발 클론이 아닌 loose 폴더): 제자리에 항목 단위로 적용 — 항목마다 저널(prepared → old_moved → new_moved)을
   남기고, 어느 단계에서 실패하든 그 항목과 앞선 항목을 전부 되돌린다. 되돌리기도 실패하면 백업(``*.old-update``)을 지우지 않고
   어느 파일을 손으로 복구해야 하는지 알려 준다.
 - git 작업트리(``.git`` 있음)에서는 자동 확인·적용을 하지 않는다.
@@ -93,7 +96,7 @@ def deps_changed() -> bool:
 
 
 def deps_blocked() -> bool:
-    """직전 적용이 '새 패키지를 설치하지 못해서' 포기됐는지(exe 모드) — UI 가 새 배포본을 받으라고 안내."""
+    """직전 적용이 '새 패키지를 설치하지 못해서' 포기됐는지(배포 폴더) — UI 가 새 배포본을 받으라고 안내."""
     return _deps_blocked
 
 
@@ -181,6 +184,58 @@ def _app_root() -> Path:
 def _install_root() -> Optional[Path]:
     v = os.environ.get(_APP_HOME_ENV)
     return Path(v) if v else None
+
+
+_BOOT_PENDING = ".boot_pending"        # run_aoi.bat 이 교체 직후 app\ 에 두는 표식 — 새 버전이 창까지 뜨면 지운다
+_BAD_FILE = "update_bad.txt"           # run_aoi.bat 이 되돌릴 때 app.bad\VERSION 을 복사해 두는 파일
+
+
+def bad_sha() -> str:
+    """직전에 되돌려진 버전의 커밋 SHA(설치 루트 ``update_bad.txt``). 없으면 빈 문자열.
+
+    bat 이 되돌릴 때 ``app.bad\\VERSION`` 을 그대로 복사한다 — ``_write_version_to`` 와 같은 JSON 이라 같은 방식으로 읽는다.
+    이 SHA 는 다시 제안하지 않는다(같은 문제가 되풀이된다)."""
+    root = _install_root()
+    if root is None:
+        return ""
+    try:
+        data = json.loads((root / _BAD_FILE).read_text(encoding="utf-8-sig"))
+        return str(data.get("sha") or "") if isinstance(data, dict) else ""
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def _move_aside(p: Path) -> Optional[Path]:
+    """폴더를 같은 자리의 다른 이름으로 옮긴다(지우기 전에 이름부터 비운다 — 지우다 멈춰도 bat 이 반쯤 지운 app.old 로 되돌리지 않게)."""
+    if not p.exists():
+        return None
+    trash = p.with_name(f"{p.name}.trash-{int(time.time())}")
+    try:
+        p.rename(trash)
+    except OSError:
+        return None
+    return trash
+
+
+def confirm_boot() -> None:
+    """앱 창이 뜬 뒤 부른다 — 새 버전이 무사히 떴다는 뜻이므로 되돌릴 준비물을 치운다.
+
+    ``app\\.boot_pending`` 을 지운 **뒤에만** 설치 루트의 ``app.old``(되돌릴 옛 버전)·``app.bad`` 를 치운다(표식이 남아 있으면
+    다음 실행이 되돌린다). 백그라운드 스레드에서 불러도 되게 예외는 삼킨다."""
+    try:
+        try:
+            (_app_root() / _BOOT_PENDING).unlink()
+        except FileNotFoundError:
+            pass
+        root = _install_root()
+        if root is None:
+            return
+        for name in ("app.old", "app.bad"):
+            trash = _move_aside(root / name)
+            if trash is not None:
+                shutil.rmtree(trash, ignore_errors=True)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def _pending_dir(root: Path) -> Path:
@@ -449,6 +504,8 @@ def check_for_update() -> Optional[dict]:
         return None
     if cur_sha and str(latest["sha"]) == str(cur_sha):
         return None
+    if bad_sha() and str(latest["sha"]) == bad_sha():                  # 한 번 되돌려진 버전은 다시 권하지 않는다
+        return None
     status, info = _gate_info(repo, branch, latest, cur_sha)
     if status != "update":
         _last_error = str(info.get("reason") or "")
@@ -600,7 +657,7 @@ def _verify_staged(staging: Path) -> str:
     return ""
 
 
-# ── 제자리 적용(비-exe) ──
+# ── 제자리 적용(배포 폴더가 아닌 곳) ──
 def _move(src: Path, dst: Path) -> None:
     """항목 하나를 옮긴다(같은 볼륨이면 rename). 테스트가 실패를 주입하는 유일한 지점."""
     shutil.move(str(src), str(dst))
@@ -640,7 +697,7 @@ def _rollback(journal: List[dict]) -> List[str]:
 
 
 def _promote_in_place(staging: Path, app_root: Path, emit) -> None:
-    """비-exe 제자리 적용 — 항목마다 prepared → old_moved → new_moved 로 저널을 남기며 옆으로 치우고 → 새것 → 지운다.
+    """배포 폴더가 아닌 곳의 제자리 적용 — 항목마다 prepared → old_moved → new_moved 로 저널을 남기며 옆으로 치우고 → 새것 → 지운다.
     어느 단계에서 실패하든 그 항목과 앞선 항목을 전부 되돌린다. 되돌리기에 실패하면 백업(``*.old-update``)을 남기고
     ``RollbackError`` 로 어느 파일을 손으로 복구해야 하는지 알린다."""
     items = sorted(staging.iterdir(), key=lambda p: p.name)
@@ -674,7 +731,7 @@ def _promote_in_place(staging: Path, app_root: Path, emit) -> None:
             _discard(e["aside"])
 
 
-# ── 의존성 설치(exe 모드) ──
+# ── 의존성 설치(배포 폴더) ──
 def _bundled_python(root: Path) -> str:
     for cand in (root / "python" / "python.exe", root / "python" / "bin" / "python3"):
         if cand.exists():
@@ -742,7 +799,7 @@ def _ensure_deps(root: Path, staging: Path, emit, timeout: float = PIP_TIMEOUT_S
 def download_and_apply(repo: str, branch: str, target_sha: str, timeout: float = 60.0,
                        progress: Optional[Callable[[int, int, str], None]] = None,
                        pip_timeout: float = PIP_TIMEOUT_SEC, cancel: Optional[Callable[[], bool]] = None) -> bool:
-    """CI 게이트 → 그 SHA 의 archive zip → 검사·해제 → 허용 목록만 스테이징 → 검증 → (exe) app.new 로 rename / (비-exe) 제자리 적용.
+    """CI 게이트 → 그 SHA 의 archive zip → 검사·해제 → 허용 목록만 스테이징 → 검증 → (배포 폴더) app.new 로 rename / (그 밖) 제자리 적용.
     실패 시 False(사유 last_error). 확인한 SHA · 받은 zip · 기록하는 VERSION 이 전부 같은 SHA 다."""
     global _last_error, _deps_changed, _deps_blocked
     _deps_changed = False

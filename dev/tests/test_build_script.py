@@ -1,4 +1,4 @@
-"""build.py / portable_build.py — 순수 판단 로직(명령 구성·검증 목록·app 복사). 네트워크·PyInstaller 없음."""
+"""build.py / portable_build.py — 순수 판단 로직(검증 목록·bat 형식·app 복사). 네트워크 없음. exe 런처는 없다(coding 저장소와 같은 배포)."""
 from __future__ import annotations
 
 import importlib.util as _u
@@ -19,84 +19,88 @@ build = _load("scripts/build.py", "build")
 pb = _load("scripts/internal/portable_build.py", "portable_build")
 
 
-def _fake_out(tmp_path: Path, lite: bool) -> Path:
-    out = tmp_path / "dist" / "AOI_Capacity_Lite"
+_BAT_OK = b"@echo off\r\nrem ok\r\n"
+
+
+def _fake_out(tmp_path: Path) -> Path:
+    out = tmp_path / "dist" / "AOI_Capacity"
     (out / "python").mkdir(parents=True)
     (out / "python" / "python.exe").write_bytes(b"x")
     (out / "python" / "pythonw.exe").write_bytes(b"x")
-    (out / "AOI_Capacity.exe").write_bytes(b"x" * 1024)
     pb.copy_app_tree(_ROOT, out)
-    (out / "app" / "aoi_capacity" / "utils" / "updater.py").touch(exist_ok=True)
     (out / "app" / "VERSION").write_text(pb.version_stamp("abc", "main"), encoding="utf-8")
     for bat in ("run_aoi.bat", "run_aoi_debug.bat"):
-        (out / bat).write_text("@echo off", encoding="ascii")
-    if not lite:
-        sp = pb.site_packages_dir(out)
-        sp.mkdir(parents=True)
-        for d in ("PyQt6-6.7.0.dist-info", "PyQt6_WebEngine-6.7.0.dist-info"):
-            (sp / d).mkdir()
-        (sp / "big.bin").write_bytes(b"\0" * (151 * 1024 * 1024))
-        (out / ".deps_installed").write_text("fp", encoding="utf-8")
+        (out / bat).write_bytes(_BAT_OK)
+    sp = pb.site_packages_dir(out)
+    sp.mkdir(parents=True)
+    for d in ("PyQt6-6.7.0.dist-info", "truststore-0.10.0.dist-info"):
+        (sp / d).mkdir()
+    (sp / "big.bin").write_bytes(b"\0" * (61 * 1024 * 1024))
+    (out / ".deps_installed").write_text("fp", encoding="utf-8")
     return out
 
 
-def test_pure_commands():
-    assert build.pyinstaller_cmd("py", Path("x.spec"), Path("dist"))[1:4] == ["-m", "PyInstaller", "--noconfirm"]
-    assert build.pip_install_cmd("py", "pyinstaller>=6")[-1] == "pyinstaller>=6"
-    assert build.exe_out_dirname(True).endswith("_Lite") and not build.exe_out_dirname(False).endswith("_Lite")
-    assert build.output_path("exe-lite").name == "AOI_Capacity_Lite"
+def test_output_path_and_actions():
+    assert build.output_path().name == "AOI_Capacity"
+    assert set(build._ACTIONS) == {"portable", "verify"}              # exe · exe-lite 빌드는 없앴다
 
 
 def test_preflight_clean_on_repo():
     assert build.preflight_problems(_ROOT) == []
 
 
-def test_preflight_catches_launcher_importing_app(tmp_path):
+def test_launcher_bats_in_repo_are_ascii_crlf():
+    for name in build.LAUNCHER_BATS:
+        assert build.bat_problems((_ROOT / "scripts" / name).read_bytes()) == [], name
+
+
+def test_bat_problems_catch_korean_and_lf():
+    assert build.bat_problems("@echo off\r\nrem 한글\r\n".encode("utf-8")) == ["non-ASCII bytes"]
+    assert build.bat_problems(b"@echo off\nrem x\n") == ["LF line endings (needs CRLF)"]
+
+
+def test_preflight_catches_bad_bat(tmp_path):
     for rel in build._REQUIRED_SOURCES:
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text("x", encoding="utf-8")
-    (tmp_path / "scripts" / "exe_launcher.py").write_text("from aoi_capacity import collect\n", encoding="utf-8")
-    assert any("zero-app-code" in s for s in build.preflight_problems(tmp_path))
+        p.write_bytes(_BAT_OK)
+    assert build.preflight_problems(tmp_path) == []
+    (tmp_path / "scripts" / "run_aoi.bat").write_bytes(b"@echo off\nrem x\n")
+    assert any("run_aoi.bat" in s and "CRLF" in s for s in build.preflight_problems(tmp_path))
 
 
 def test_stale_paths_keep_python_runtime(tmp_path):
     (tmp_path / "python").mkdir()
     (tmp_path / "_internal").mkdir()
     (tmp_path / "app.new.part").mkdir()
+    (tmp_path / "AOI_Capacity.exe").write_bytes(b"x")              # 옛 exe 배포의 잔재
     names = {p.name for p in build.stale_paths(tmp_path)}
-    assert names == {"_internal", "app.new.part"}
+    assert names == {"_internal", "app.new.part", "AOI_Capacity.exe"}
 
 
-def test_verify_checks_pass_on_valid_lite_output(tmp_path):
-    out = _fake_out(tmp_path, lite=True)
-    bad = [l for ok, l in build.verify_checks(out, lite=True) if not ok]
-    assert bad == []
+def test_verify_checks_pass_on_valid_output(tmp_path):
+    out = _fake_out(tmp_path)
+    assert [l for ok, l in build.verify_checks(out) if not ok] == []
 
 
-def test_verify_lite_rejects_marker_and_internal(tmp_path):
-    out = _fake_out(tmp_path, lite=True)
-    (out / ".deps_installed").write_text("fp", encoding="utf-8")
-    (out / "_internal").mkdir()
-    bad = [l for ok, l in build.verify_checks(out, lite=True) if not ok]
-    assert any(".deps_installed" in l for l in bad) and any("_internal" in l for l in bad)
-
-
-def test_verify_full_requires_packages_and_marker(tmp_path):
-    out = _fake_out(tmp_path, lite=False)
-    assert [l for ok, l in build.verify_checks(out, lite=False) if not ok] == []
+def test_verify_rejects_exe_marker_loss_and_leftovers(tmp_path):
+    out = _fake_out(tmp_path)
+    (out / "AOI_Capacity.exe").write_bytes(b"x")
     (out / ".deps_installed").unlink()
-    bad = [l for ok, l in build.verify_checks(out, lite=False) if not ok]
-    assert any(".deps_installed" in l for l in bad)
+    (out / "app.old").mkdir()
+    (out / "app" / ".boot_pending").write_text("1", encoding="ascii")
+    bad = [l for ok, l in build.verify_checks(out) if not ok]
+    assert any(".exe" in l for l in bad) and any(".deps_installed" in l for l in bad)
+    assert any("app.old" in l for l in bad) and any("boot_pending" in l for l in bad)
 
 
-def test_verify_rejects_big_launcher_and_missing_template_placeholder(tmp_path):
-    out = _fake_out(tmp_path, lite=True)
-    (out / "AOI_Capacity.exe").write_bytes(b"\0" * (31 * 1024 * 1024))
+def test_verify_rejects_bad_bat_and_missing_template_placeholder(tmp_path):
+    out = _fake_out(tmp_path)
+    (out / "run_aoi.bat").write_bytes(b"@echo off\n")
     tpl = out / "app" / "aoi_capacity" / "ui" / "assets" / "template.html"
     tpl.write_text(tpl.read_text(encoding="utf-8").replace("__DATA__", "{}"), encoding="utf-8")
-    bad = [l for ok, l in build.verify_checks(out, lite=True) if not ok]
-    assert any("launcher exe" in l for l in bad) and any("__DATA__" in l for l in bad)
+    bad = [l for ok, l in build.verify_checks(out) if not ok]
+    assert any("run_aoi.bat" in l for l in bad) and any("__DATA__" in l for l in bad)
 
 
 def test_copy_app_tree_excludes_pycache_and_dev(tmp_path):
@@ -106,6 +110,8 @@ def test_copy_app_tree_excludes_pycache_and_dev(tmp_path):
     assert (app / "aoi_capacity" / "ui" / "assets" / "template.html").is_file()
     assert not list((app / "aoi_capacity").rglob("__pycache__"))
     assert not (app / "dev").exists() and not (app / "docs").exists()
+    for name in ("run_aoi.bat", "run_aoi_debug.bat"):              # 앱이 설치 루트의 bat 을 맞출 사본
+        assert (app / "scripts" / name).read_bytes() == (_ROOT / "scripts" / name).read_bytes()
 
 
 def test_required_dists_and_missing_packages(tmp_path):
@@ -124,7 +130,7 @@ def test_version_stamp_json():
     assert d == {"sha": "abc", "branch": "main", "repo": "king-taek/AOI-capacity"}
 
 
-def test_run_build_lite_with_fakes(tmp_path):
+def test_run_build_without_deps_with_fakes(tmp_path):
     """다운로드·pip 을 가짜로 바꿔 흐름만 확인: 런타임 준비 → pip → app/ → VERSION, 표식 없음."""
     repo = tmp_path / "repo"
     (repo / "aoi_capacity").mkdir(parents=True)
@@ -133,7 +139,7 @@ def test_run_build_lite_with_fakes(tmp_path):
     (repo / "requirements.txt").write_text("PyQt6\n", encoding="utf-8")
     (repo / "scripts").mkdir()
     (repo / "scripts" / "run_aoi.bat").write_text("@echo off", encoding="ascii")
-    out = repo / "dist" / "AOI_Capacity_Lite"
+    out = repo / "dist" / "AOI_Capacity"
     ppy = pb.portable_python(out)
     calls, logs = [], []
 
@@ -147,7 +153,7 @@ def test_run_build_lite_with_fakes(tmp_path):
             tf.add(src / "python", arcname="python")
 
     rc = pb.run_build(repo, "http://example/py.tgz", run=lambda c, cwd=None: (calls.append(c), 0)[1], log=logs.append,
-                      out_dirname="dist/AOI_Capacity_Lite", install_deps=False, fetch=fake_fetch)
+                      out_dirname="dist/AOI_Capacity", install_deps=False, fetch=fake_fetch)
     assert rc == 0, logs
     assert ppy.exists() and (out / "app" / "main.py").is_file() and (out / "run_aoi.bat").is_file()
     assert not (out / ".deps_installed").exists()

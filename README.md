@@ -5,7 +5,7 @@ Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInf
 
 | | 하는 일 |
 |---|---|
-| **수집 프로그램** (PyQt6, `AOI_Capacity.exe`) | NAS 를 읽어 결과 HTML 한 장을 만듭니다. 수집 · 장비 목록 · 설정 화면만 있습니다. |
+| **수집 프로그램** (PyQt6, `run_aoi.bat`) | NAS 를 읽어 결과 HTML 한 장을 만듭니다. 수집 · 장비 목록 · 설정 화면만 있습니다. |
 | **결과 화면** (`AOI_capacity.html`) | **파일을 더블클릭하면** 브라우저에서 열립니다. 수집 프로그램이 꺼져 있어도 조회·정렬·필터·클릭이 됩니다. |
 
 > 개발 진척도·확정된 결정·남은 일은 [`진행상황.md`](진행상황.md) 에 있습니다(커밋마다 갱신). 작업 규칙은 [`CLAUDE.md`](CLAUDE.md).
@@ -50,8 +50,8 @@ legacy 프로필 동일성의 근거일 뿐이며, 제품과 다른 곳(장비-�
 ## 설치 (사용자)
 
 1. 배포 zip(`AOI_Capacity_<날짜>_<sha7>.zip`)을 원하는 위치(예: `C:\AOI_Capacity`)에 압축 해제합니다. NAS 나 OneDrive 안은 피하세요.
-2. `AOI_Capacity.exe` 를 실행합니다. 백신이 exe 를 막으면 `run_aoi.bat` 을 대신 실행합니다.
-3. **처음 실행**(lite 배포)에는 콘솔 창이 뜨고 필요한 패키지(PyQt6 등, 약 250 MB)를 인터넷에서 설치합니다. 몇 분 걸릴 수 있으니 창을 닫지 마세요. 두 번째 실행부터는 바로 창이 뜹니다.
+2. 폴더 안의 `run_aoi.bat` 을 더블클릭합니다(exe 는 없습니다 — 회사 보안이 서명 없는 exe 를 지웁니다). 라이브러리는 이미 들어 있어 바로 창이 뜹니다.
+3. 처음 켜면 그 옆에 아이콘 달린 `AOI Capacity` 바로가기가 생깁니다. 다음부터는 그것을 누르거나 바탕화면에 복사해 두고 씁니다. 오류를 보려면 `run_aoi_debug.bat`.
 4. '장비 목록' 에서 NAS 경로와 장비 폴더를 적고 저장한 뒤, '수집' 에서 **지금 수집**을 누릅니다.
 5. 수집이 끝나면 '결과 화면 열기' 를 누르거나, `%LOCALAPPDATA%\AOI_Capacity\AOI_capacity.html` 을 **더블클릭**합니다.
    그 파일은 바탕화면에 바로 가기를 만들어 두면 편합니다.
@@ -147,7 +147,7 @@ legacy 프로필 동일성의 근거일 뿐이며, 제품과 다른 곳(장비-�
 
 실행할 때 GitHub 저장소 기본 브랜치의 최신 커밋 SHA 를 `app/VERSION` 과 비교해 새 버전을 안내합니다. **그 커밋의 GitHub Actions 테스트(`tests`)가 성공한 경우에만** 받습니다 —
 테스트가 아직 돌고 있거나 실패했거나 조회할 수 없으면 '보류' 로 이유를 보여 주고 지금 버전을 그대로 씁니다. 동의하면 그 커밋의 zip(`archive/<SHA>.zip`)을 받아
-내용을 검사한 뒤 새 트리를 만들고 검증해 `app.new` 로 준비해 두며, **다음 실행 때** 런처(`AOI_Capacity.exe`)가 `app/` 을 교체합니다. 교체 중 어느 파일에서든 실패하면 앞서 바꾼 파일까지 되돌립니다.
+내용을 검사한 뒤 새 트리를 만들고 검증해 `app.new` 로 준비해 두며, **다음 실행 때** `run_aoi.bat` 이 `app/` 을 교체합니다(옛 것은 `app.old` 로 남김). 새 버전이 창까지 뜨지 못하면 그다음 실행에서 `app.old` 로 되돌리고 그 버전은 다시 권하지 않습니다(기록 `swap.log`).
 새 버전이 다른 패키지를 요구하면 동봉 파이썬에 먼저 설치하고(10분 상한), 설치에 실패하면 업데이트를 적용하지 않습니다.
 api.github.com 이 막히면 github.com Atom 피드로 커밋을 찾습니다. **인증서 검증이 실패하면 확인도 적용도 멈춥니다**(검증 없이 받지 않습니다) — 회사 SSL 검사 프록시라면 그 루트 인증서를 Windows 인증서 저장소에 넣어 주세요(truststore 가 읽습니다).
 git 작업 폴더에서 실행 중이면 자동 적용을 하지 않습니다(`git pull` 사용).
@@ -199,9 +199,8 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q -m browser              # Playwrig
 빌드(Windows + 인터넷):
 
 ```
-python scripts\build.py exe-lite        # 런처 exe + python 런타임 + app\  (라이브러리는 첫 실행 때 설치)
-python scripts\build.py exe             # 라이브러리까지 동봉(인터넷 없는 PC 용)
-python scripts\make_release_zip.py --lite
+python scripts\build.py portable        # run_aoi.bat + python 런타임 · 라이브러리 + app\  (dist\AOI_Capacity)
+python scripts\make_release_zip.py
 ```
 
 폴더 구성: `main.py`(진입) · `aoi_capacity/`(`collect.py` 수집 코어, `devices.py`, `nas_guard.py`, `i18n/`, `utils/`, `workers/`, `ui/`) ·
