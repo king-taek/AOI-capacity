@@ -229,7 +229,7 @@ def test_ci_gate_passes_only_on_completed_success_for_that_sha(monkeypatch):
     ([_run(conclusion="skipped")], "UPDATE_CI_FAILED"),
     ([_run(sha=SHA_OTHER)], "UPDATE_CI_NO_RUN"),                        # 이전 커밋의 성공은 성공이 아니다
     ([_run(event="pull_request")], "UPDATE_CI_NO_RUN"),                 # 신뢰하지 않는 event
-    ([_run(name="graphify", path=".github/workflows/graphify.yml")], "UPDATE_CI_NO_RUN"),
+    ([_run(name="other", path=".github/workflows/other.yml")], "UPDATE_CI_NO_RUN"),
     ([_run(conclusion="failure"), _run(status="in_progress", conclusion=None)], "UPDATE_CI_PENDING"),
 ])
 def test_ci_gate_holds_on_pending_failed_or_missing(monkeypatch, runs, expected):
@@ -288,7 +288,7 @@ def _branch_zip(tmp_path, drop=(), extra=None, top=f"AOI-capacity-{SHA_NEW}/") -
             "aoi_capacity/utils/updater.py": "# u", "aoi_capacity/assets/devices.default.csv": "name\n",
             "scripts/run_aoi.bat": "@echo off", "scripts/build.py": "# dev only",
             "dev/tests/test_x.py": "# dev", "docs/demo.html": "x", "CLAUDE.md": "x", ".gitignore": "x",
-            "진행상황.md": "x", "v6home.png": "x", ".graphifyignore": "x", "pytest.ini": "x",
+            "진행상황.md": "x", "v6home.png": "x", ".someignore": "x", "pytest.ini": "x",
             "aoi_capacity/__pycache__/x.pyc": "junk", "aoi_capacity/debug.log": "junk",
         }
         files.update(extra or {})
@@ -337,7 +337,7 @@ def test_in_place_apply_builds_full_tree_and_skips_dev(tmp_path, monkeypatch):
     assert (app / "main.py").read_text(encoding="utf-8") == "print('new')"
     assert not (app / "aoi_capacity" / "removed_upstream.py").exists()          # 상류 삭제 전파
     assert not (app / "dev").exists() and not (app / "docs").exists() and not (app / "CLAUDE.md").exists()
-    assert not (app / "진행상황.md").exists() and not (app / "v6home.png").exists() and not (app / ".graphifyignore").exists()
+    assert not (app / "진행상황.md").exists() and not (app / "v6home.png").exists() and not (app / ".someignore").exists()
     assert (app / "scripts" / "run_aoi.bat").is_file() and not (app / "scripts" / "build.py").exists()
     assert not (app / "aoi_capacity" / "__pycache__").exists() and not (app / "aoi_capacity" / "debug.log").exists()
     assert json.loads((app / "VERSION").read_text(encoding="utf-8"))["sha"] == SHA_NEW
