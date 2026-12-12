@@ -2298,8 +2298,8 @@ function okHtml(){
   const noDevTxt=`${mk==="kla"?"KLA":mk==="cam"?"Camtek":""} 장비 기록이 이 파일${state.floor!=="all"?"의 "+state.floor+"층":""}에 없습니다.`;
   const cards=`<section class="cards sm" style="margin-bottom:16px${noDev?";opacity:.45":""}">
     <div><p class="k">오버킬 비율</p><p class="v num">${pct(OV,N)}</p><p class="s">400개 이상 ${OV.toLocaleString()}장 / ${N.toLocaleString()}장</p></div>
-    <div><p class="k">심한 오버킬</p><p class="v num">${SV.toLocaleString()}장</p><p class="s">1,000개 이상${MF?` · 상한 초과 ${MF}장 포함`:""}</p></div>
-    <div><p class="k">오버킬 난 장비</p><p class="v num">${new Set(W.filter(w=>w.lvl>=TH).map(w=>w.dev)).size}대</p><p class="s">${devOk.size}대 중 · ${TH===2?"심한 오버킬":"오버킬"} 기준</p></div></section>`;
+    <div><p class="k">심한 오버킬</p><p class="v num">${W.length?SV.toLocaleString()+"장":"—"}</p><p class="s">1,000개 이상${MF?` · 상한 초과 ${MF}장 포함`:""}</p></div>
+    <div><p class="k">오버킬 난 장비</p><p class="v num">${W.length?new Set(W.filter(w=>w.lvl>=TH).map(w=>w.dev)).size+"대":"—"}</p><p class="s">${devOk.size}대 중 · ${TH===2?"심한 오버킬":"오버킬"} 기준</p></div></section>`;
   /* 개별 조회: LOT · Wafer ID 검색(기간 무관) */
   const Q=(state.okQ||"").trim().toUpperCase(),Q2=Q.replace(/[^A-Z0-9]/g,"");
   let search="";
@@ -2318,7 +2318,7 @@ function okHtml(){
     const devTxt=g=>TH===2?`심한 ${g.sev} / ${g.n}장 · 오버킬 ${g.ov}`:`오버킬 ${g.ov} / ${g.n}장 · 심한 ${g.sev}`;
     body=`<section class="panel" data-key="ok:day"><div style="padding:14px 18px 4px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap"><h2>${md(day)} 장비별 오버킬</h2><span class="muted" style="font-size:12.5px">오버킬이 난 장비만 · ${TH===2?"심한 오버킬":"오버킬"} 비율 순 · LOT 을 누르면 스캔 이력</span><div class="spacer"></div><span style="font-size:12px">${leg}</span></div>
       ${noDev?`<p class="ok-empty">${noDevTxt}</p>`:devs.length?devs.map((g,gi)=>{const {ls,more}=devLots(g);return `<div class="okdev" data-key="okd:${esc(g.k)}"><div class="okdh"><b>${esc(g.k)}</b>${bar(g,max)}<span class="p num">${pct(hitOf(g),g.n)}</span><span class="m num">${devTxt(g)}</span></div>
-        ${gi===0?lotHead:""}${ls.map(L=>lotRow(L,false)).join("")}${more?`<button class="link okmore" data-key="okm:${esc(g.k)}" data-h="${h(()=>setState({okDevOpen:{...opn,[g.k]:!opn[g.k]}}))}" aria-expanded="${!!opn[g.k]}">${more>0?`LOT ${more}개 더 ▾`:"접기 ▴"}</button>`:""}</div>`;}).join(""):`<p class="ok-empty">${md(day)} 에는 ${TH===2?"심한 오버킬":"오버킬"}이 난 장비가 없습니다.</p>`}</section>`;
+        ${gi===0?lotHead:""}${ls.map(L=>lotRow(L,false)).join("")}${more?`<button class="link okmore" data-key="okm:${esc(g.k)}" data-h="${h(()=>setState({okDevOpen:{...opn,[g.k]:!opn[g.k]}}))}" aria-expanded="${!!opn[g.k]}">${more>0?`LOT ${more}개 더 ▾`:"접기 ▴"}</button>`:""}</div>`;}).join(""):(W.length?`<p class="ok-empty">${md(day)} 에는 ${TH===2?"심한 오버킬":"오버킬"}이 난 장비가 없습니다.</p>`:`<p class="ok-empty">${md(day)} 에는 Defect 기록이 없어 오버킬을 셀 수 없습니다.</p>`)}</section>`;
   }else{
     const keyOf=by==="job"?(w=>w.L.jk):(w=>w.dev);
     const all=agg(keyOf,W),gs=all.filter(g=>hitOf(g)>0).sort((a,b)=>((a.n<25)-(b.n<25))||pr(hitOf(b),b.n)-pr(hitOf(a),a.n)||hitOf(b)-hitOf(a));
@@ -2372,7 +2372,7 @@ function errorsHtml(){
       for(const [c,v] of cts(t)){add(byDay,dy,v[0],v[1]);if(mt&&c===mt)add(pkDay,dy,v[0],v[1]);}
       if(mj!=null)for(const L of t.lots){if(D.jobG[L[0]]!==mj)continue;for(const [c,v] of Object.entries(L[9]||{})){if(FT&&c!==FT)continue;add(pkDay,dy,v[0],v[1]);}}}}
   for(const dy of useDays){const dd=D.detail[dy]||{};
-    for(const n of devs){const t=dd[n];if(!t||!t.e)continue;
+    for(const n of devs){const t=dd[n];if(!t||!t.ct)continue;
       for(const [c,v] of cts(t)){add(byType,c,v[0],v[1]);add(byDev,n,v[0],v[1]);add(uDay,dy,v[0],v[1]);if(mt&&c===mt)add(pkDev,n,v[0],v[1]);}
       for(const L of t.lots){
         const gi=D.jobG[L[0]];if(FJ!=null&&gi!==FJ)continue;
@@ -2552,7 +2552,7 @@ function devPopupHtml(){
   const sc=D.scope.find(s=>s.n===mDev)||{};
   /* 앞뒤 장비는 가동률 목록과 같은 순서(지금 걸린 층 · 장비 종류 필터 + 정렬, UTIL-08) — 목록 밖 장비(다른 탭에서 연 것)면 번호 순 전체 */
   const ord=S.order(mDay).map(x=>x.n),seq=ord.includes(mDev)?ord:D.devices,i=seq.indexOf(mDev);
-  const sib=[{label:t&&t.e?"Error "+t.e+"건 ›":"Error 없음 ›",title:"이 날 이 장비의 Error 상세(최근 21일 막대도 함께)",fk:"dev:err",go:S.openErr(mDev,state.modalDayI)}];
+  const sib=[{label:t&&t.e?"Error "+t.e+"건 ›":t&&(t.x||t.s)?"Error 0건 · "+hm((t.x||0)+(t.s||0))+" ›":"Error 없음 ›",title:"이 날 이 장비의 Error 상세(최근 21일 막대도 함께)",fk:"dev:err",go:S.openErr(mDev,state.modalDayI)}];
   if(seq[i-1])sib.push({label:"‹ "+seq[i-1],title:seq[i-1]+" 로 바꾸기",go:S.open(seq[i-1],state.modalDayI)});
   if(seq[i+1])sib.push({label:seq[i+1]+" ›",title:seq[i+1]+" 로 바꾸기",go:S.open(seq[i+1],state.modalDayI)});
   const noRec=S.noRec(t);
@@ -2768,7 +2768,7 @@ function reportHtml(){
   if(!names.length)return head+`<div class="panel" style="padding:24px;color:#5A6673;font-size:13px">이 기간에는 표기명이 있는 Job 의 기록이 없습니다.</div>`;
   /* 왼쪽: Job 목록(공정 묶음 · 검색) */
   let lf=null;const items=list.map(al=>{const A=byAlias[al],f=rptFam(al);const hd=f!==lf?`<div class="rpt-fam" data-key="rf:${esc(f)}">${f}</div>`:"";lf=f;
-    return hd+`<button type="button" class="rowbtn lotpick${al===cur?" on":""}" data-key="rj:${esc(al)}" data-h="${h(()=>setState({rptJob:al,rptDev:null}))}"><span style="display:flex;width:100%;gap:8px;align-items:baseline"><b style="font-size:13px">${esc(al.replace(/^(TB500|Kendall)\s+/,""))}</b><span class="muted" style="flex:1;font-size:11px">장비 ${Object.keys(A.devs).length}대</span>${A.all.err?`<span class="num" style="color:${ERR};font-weight:600;font-size:11.5px">${A.all.err}</span>`:""}</span></button>`;}).join("");
+    return hd+`<button type="button" class="rowbtn lotpick${al===cur?" on":""}" data-key="rj:${esc(al)}" data-h="${h(()=>setState({rptJob:al,rptDev:null}))}"><span style="display:flex;width:100%;gap:8px;align-items:baseline"><b style="font-size:13px">${esc(jobShow(al.replace(/^(TB500|Kendall)\s+/,"")))}</b><span class="muted" style="flex:1;font-size:11px">장비 ${Object.keys(A.devs).length}대</span>${A.all.err?`<span class="num" style="color:${ERR};font-weight:600;font-size:11.5px">${A.all.err}</span>`:""}</span></button>`;}).join("");
   const left=`<div class="panel lotlist"><div style="padding:10px 12px;border-bottom:1px solid #EDF1F5"><input class="inp" type="search" data-in="rptQ" data-fk="rpt:q" placeholder="Job 이름 검색" value="${esc(state.rptQ||"")}" style="width:100%"></div>
     <p class="muted" style="font-size:11.5px;margin:8px 12px 4px">${Q?`검색 결과 ${list.length}개`:`${gk} Job ${list.length}개`} · 오른쪽 숫자는 Error 건수</p><div class="lotscroll">${items||`<p class="empty" style="padding:12px">없음</p>`}</div></div>`;
   if(!cur)return head+`<div class="lotgrid">${left}<div></div></div>`;
