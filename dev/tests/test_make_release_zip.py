@@ -22,15 +22,15 @@ class _FakeBuild:
     def __init__(self, ok: bool):
         self.ok = ok
 
-    def exe_out_dirname(self, lite):
-        return "dist/AOI_Capacity_Lite"
+    def output_path(self, repo_root):
+        return Path(repo_root) / "dist" / "AOI_Capacity"
 
-    def verify_checks(self, out, lite):
+    def verify_checks(self, out):
         return [(self.ok, "check-1"), (True, "check-2")]
 
 
 def _out(tmp_path: Path) -> Path:
-    out = tmp_path / "dist" / "AOI_Capacity_Lite"
+    out = tmp_path / "dist" / "AOI_Capacity"
     (out / "app").mkdir(parents=True)
     (out / "app" / "VERSION").write_text('{"sha":"abcdef0123","branch":"main"}', encoding="utf-8")
     (out / "app" / "main.py").write_text("x", encoding="utf-8")
@@ -38,7 +38,11 @@ def _out(tmp_path: Path) -> Path:
     (out / "app" / "__pycache__" / "m.pyc").write_bytes(b"x")
     (out / "app.new.part").mkdir()
     (out / "app.new.part" / "junk").write_text("x", encoding="utf-8")
-    (out / "AOI_Capacity.exe").write_bytes(b"x")
+    (out / "run_aoi.bat").write_bytes(b"@echo off\r\n")
+    for rel in ("swap.log", "update_bad.txt", "AOI Capacity.lnk", "app.bad/main.py"):   # 사용자 PC 에서만 생기는 것
+        p = out / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x", encoding="utf-8")
     return out
 
 
@@ -80,7 +84,7 @@ def _polluted(out: Path) -> None:
 def test_polluted_dist_ships_no_cache_log_or_backup_but_keeps_runtime(tmp_path):
     out = _out(tmp_path)
     _polluted(out)
-    assert mrz.make_zip(tmp_path, log=lambda m: None, today="20260913", lite=True, build_mod=_FakeBuild(True)) == 0
+    assert mrz.make_zip(tmp_path, log=lambda m: None, today="20260913", build_mod=_FakeBuild(True)) == 0
     names = set(zipfile.ZipFile(out.parent / "AOI_Capacity_20260913_abcdef0.zip").namelist())
     rel = {n.split("/", 1)[1] for n in names}
     for gone in ("app/aoi_capacity/loose.pyc", "app/.pytest_cache/v/cache/nodeids", "app/app.log", "build.log",
@@ -89,7 +93,7 @@ def test_polluted_dist_ships_no_cache_log_or_backup_but_keeps_runtime(tmp_path):
                  "app.new.part/junk"):
         assert gone not in rel, gone
     assert not any(n.endswith((".pyc", ".log", ".bak")) or "__pycache__" in n or ".pytest_cache" in n for n in names)
-    for kept in ("AOI_Capacity.exe", "run_aoi.bat", "app/main.py", "app/VERSION", "python/python.exe",
+    for kept in ("run_aoi.bat", "app/main.py", "app/VERSION", "python/python.exe",
                  "python/Lib/site-packages/pkg/__init__.py", "app/aoi_capacity/__init__.py",
                  "app/aoi_capacity/ui/assets/template.html", "app/aoi_capacity/assets/devices.default.csv", mrz.INSTRUCTIONS_NAME):
         assert kept in rel, kept
@@ -98,21 +102,22 @@ def test_polluted_dist_ships_no_cache_log_or_backup_but_keeps_runtime(tmp_path):
 def test_no_zip_when_verification_fails(tmp_path):
     out = _out(tmp_path)
     logs = []
-    assert mrz.make_zip(tmp_path, log=logs.append, today="20260913", lite=True, build_mod=_FakeBuild(False)) == 1
+    assert mrz.make_zip(tmp_path, log=logs.append, today="20260913", build_mod=_FakeBuild(False)) == 1
     assert not list((out.parent).glob("*.zip")) and any("check-1" in l for l in logs)
 
 
 def test_zip_layout_and_instructions(tmp_path):
     out = _out(tmp_path)
-    assert mrz.make_zip(tmp_path, log=lambda m: None, today="20260913", lite=True, build_mod=_FakeBuild(True)) == 0
+    assert mrz.make_zip(tmp_path, log=lambda m: None, today="20260913", build_mod=_FakeBuild(True)) == 0
     zp = out.parent / "AOI_Capacity_20260913_abcdef0.zip"
     assert zp.is_file() and not zp.with_suffix(".zip.part").exists()
     names = set(zipfile.ZipFile(zp).namelist())
-    assert "AOI_Capacity_Lite/app/main.py" in names and "AOI_Capacity_Lite/AOI_Capacity.exe" in names
-    assert f"AOI_Capacity_Lite/{mrz.INSTRUCTIONS_NAME}" in names
+    assert "AOI_Capacity/app/main.py" in names and "AOI_Capacity/run_aoi.bat" in names
+    assert f"AOI_Capacity/{mrz.INSTRUCTIONS_NAME}" in names
     assert not any("__pycache__" in n or "app.new.part" in n for n in names)
+    assert not any(n.endswith((".exe", "swap.log", "update_bad.txt", ".lnk")) or "app.bad" in n for n in names)
     raw = (out / mrz.INSTRUCTIONS_NAME).read_bytes()
     assert raw.startswith(b"\xef\xbb\xbf") and b"\r\n" in raw
     text = raw.decode("utf-8-sig")
-    assert "NAS" in text and "%LOCALAPPDATA%" in text and "처음 실행" in text
-    assert "처음 실행" not in mrz.instructions_text(lite=False)
+    assert "NAS" in text and "%LOCALAPPDATA%" in text and "run_aoi.bat" in text and "바로가기" in text
+    assert "AOI_Capacity.exe" not in text

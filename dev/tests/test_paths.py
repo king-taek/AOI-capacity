@@ -39,7 +39,7 @@ def test_install_root_env_and_layout_fallback(monkeypatch, tmp_path):
     monkeypatch.setattr(paths, "_project_root", lambda: tmp_path / "app")
     (tmp_path / "app").mkdir()
     (tmp_path / "python").mkdir()
-    (tmp_path / paths.EXE_NAME).write_bytes(b"x")
+    (tmp_path / paths.LAUNCHER_BAT).write_bytes(b"@echo off")
     assert paths.install_root() == tmp_path
     assert root  # 원래 값은 건드리지 않았다
 

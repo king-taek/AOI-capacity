@@ -1,10 +1,11 @@
 """portable_build.py — 번들 런타임(python/) + 앱 소스(app/) 배치. ``scripts/build.py`` 가 부른다.
 
-레이아웃(설치 루트):  AOI_Capacity.exe · python\\ · app\\(aoi_capacity/ · main.py · requirements.txt · VERSION)
-                    · run_aoi.bat · run_aoi_debug.bat · run_collect.bat · (.deps_installed — 전체 배포만)
+레이아웃(설치 루트):  run_aoi.bat(런처) · run_aoi_debug.bat · run_collect.bat · python\\ · .deps_installed
+                    · app\\(aoi_capacity/ · main.py · requirements.txt · scripts/(실행 bat 사본) · VERSION)
+exe 는 없다(회사 보안이 서명 없는 exe 를 지운다 — coding 저장소와 같은 방식). 아이콘 바로가기는 앱이 첫 실행 때 만든다.
 
-``install_deps=False`` 가 **lite 배포** — 라이브러리를 번들에 넣지 않고 사용자 PC 의 첫 실행 때 pip 로 받는다.
-★ 이때 ``.deps_installed`` 표식을 **쓰지 않는 것이 핵심** — 표식 부재가 앱에게 '아직 설치 안 됨' 을 알리는 유일한 신호다.
+``install_deps=False`` 는 라이브러리를 번들에 넣지 않는 빌드(테스트용) — 이때 ``.deps_installed`` 표식을 쓰지 않아
+첫 실행이 pip 로 채운다(표식 부재가 '아직 설치 안 됨' 을 알리는 유일한 신호).
 
 순수 판단(요구사항 추출·누락 검사·VERSION 문자열)은 부수효과 없이 분리해 헤드리스 테스트가 가능하다.
 """
@@ -147,13 +148,21 @@ def _fetch_runtime(py_url: str, out: Path, log: Callable, fetch: Optional[Callab
     return True
 
 
+APP_SCRIPTS = ("run_aoi.bat", "run_aoi_debug.bat")   # app\\scripts\\ 사본 — 앱이 설치 루트의 bat 을 이것으로 맞춘다(shortcut.refresh_bats)
+
+
 def copy_app_tree(repo_root: Path, out: Path) -> Path:
-    """app/ = aoi_capacity/ + main.py + requirements.txt. 순수 파일 복사 — 테스트 대상."""
+    """app/ = aoi_capacity/ + main.py + requirements.txt + scripts/(실행 bat 사본). 순수 파일 복사 — 테스트 대상."""
     app = out / "app"
     app.mkdir(parents=True, exist_ok=True)
     _copytree(repo_root / "aoi_capacity", app / "aoi_capacity")
     shutil.copy2(repo_root / "main.py", app / "main.py")
     shutil.copy2(repo_root / "requirements.txt", app / "requirements.txt")
+    (app / "scripts").mkdir(exist_ok=True)
+    for name in APP_SCRIPTS:
+        src = repo_root / "scripts" / name
+        if src.exists():
+            shutil.copy2(src, app / "scripts" / name)
     return app
 
 
@@ -181,7 +190,7 @@ def run_build(repo_root: Path, py_url: str, run: Optional[Callable] = None, log:
         log(f"[FAILED] {ppy} not found after extract")
         return 1
 
-    # 2) pip 준비 — lite 도 사용자 PC 에서 이 pip 로 설치하므로 두 모드 모두 최신으로.
+    # 2) pip 준비 — 사용자 PC 의 업데이트(새 requirements)도 이 pip 로 설치하므로 최신으로.
     log("[2/4] preparing pip ...")
     if run(_isolated(ppy, "-m", "pip", "install", "--upgrade", "pip")) != 0:
         log("[FAILED] pip self-upgrade failed (network/proxy).")
@@ -200,7 +209,7 @@ def run_build(repo_root: Path, py_url: str, run: Optional[Callable] = None, log:
             log("[FAILED] could not write .deps_installed marker.")
             return 1
     else:
-        log("       skipping dependencies — lite build (installed on the user's PC at first run)")
+        log("       skipping dependencies (installed on the user's PC at first run)")
         marker = out / ".deps_installed"
         if marker.exists():
             marker.unlink()          # 전체 빌드 잔재 — 남으면 첫 실행이 설치를 건너뛴다

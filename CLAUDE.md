@@ -5,7 +5,7 @@
 
 Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을 내는 **PyQt6 수집 프로그램**과,
 그 결과를 담아 **더블클릭으로 여는 정적 HTML 대시보드** 한 장.
-배포는 exe-lite(얇은 런처 exe + python 런타임 + `app/`), 자동 업데이트는 GitHub 커밋 SHA 비교.
+배포는 bat 런처 폴더 하나(`run_aoi.bat` + python 런타임 · 라이브러리 + `app/`, exe 없음 — coding 저장소와 같은 방식, 12/13), 자동 업데이트는 GitHub 커밋 SHA 비교.
 
 ## 절대 규칙
 1. **NAS 원본은 읽기만 한다.** NAS 경로 아래에는 어떤 파일도 만들거나 바꾸거나 지우지 않는다.
@@ -63,8 +63,12 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
    그 Report 의 **INI 없는 Pass·Error 행들이 똑같이 나눠 갖는다**(Pass 행은 이력대로 Scan/Rescan, Error 행은 Error, Skipped·중단 행은 0). 장비-일 50% 문턱도 3분 표식도 없다.
    이것은 화면 규칙이다 — 수집기는 여전히 시각을 지어내지 않고 행의 `wafer_start_time` 은 비워 둔다. 장비 팝업이 'n장은 INI 가 없어 배치 시각으로 추정' 과 시각 확인 비율을 적는다.
    10/11(Report 덮어쓰기): 그 한 줄을 **다른 시도가 덮어씀(STALE) · INI 없음 · 추정 분 · 스캔 안 함(건너뜀 · 중단, 0분) · 스캔 후 중단(Wafers Scanned = Pass + 1, 0분)** 으로 나눠 적고(`iniNote` · 장비-일 `iv`), 선택 Lot 에 '나중 시도'(같은 Job · Lot 원문 · Wafer — 같은 INI 자리를 늦게 쓴 Report)와 Report 요약 두 값을 보인다. **분은 옮기지 않는다** — 덮어써진 장의 시간은 지금 규칙이 가장 정확했다(INI 절반을 가린 시험에서 오차 가운데 5~17%, Avg. Scan Time 은 늘 30% 짧음).
-6. **런처 exe 에는 앱 코드가 0줄이다.** `scripts/exe_launcher.py` 는 표준 라이브러리만 import 한다
-   (PyInstaller 의 FrozenImporter 가 디스크의 새 코드를 가린다). `hiddenimports=[]`, `pathex=[]`, 앱 패키지는 `excludes`.
+6. **런처는 설치 루트의 `run_aoi.bat` 이다(exe 없음 — 회사 보안이 서명 없는 exe 를 지운다, 현택 12/13 'coding 저장소처럼').**
+   bat 은 ASCII · CRLF 만(cp949 콘솔), 기다림은 `ping`(창 없는 cmd 의 `timeout` 은 바로 돌아온다). 순서: ① `app\.boot_pending` 이 남았고 `app.old` 가 있으면
+   (표식의 PID 가 아직 뜨는 중인 python 이 아니면) 되돌림 — `app` → `app.bad`, `app.old` → `app`, `app.bad\VERSION` → `update_bad.txt`(그 SHA 는 `updater.bad_sha` 로 다시 권하지 않음)
+   ② `app.new` 가 있으면 교체 — `app` → `app.old`, `app.new` → `app`, `app\.boot_pending` ③ `AOI_APP_HOME` · `PYTHONNOUSERSITE=1` 로 `pythonw app\main.py`(`.deps_installed` 없으면 콘솔 python, `debug` 면 콘솔).
+   앱은 시작하자마자 표식에 PID 를 적고(`main._stamp_boot_pending`) 창이 뜨면 `updater.confirm_boot` 가 표식 · `app.old` · `app.bad` 를 치운다. pythonw 로 떴을 때만 2초 뒤
+   `shortcut.refresh_bats`(업데이트로 받은 `app\scripts\` 의 bat 을 설치 루트로 — 실행 중인 bat 은 바꾸지 않는다) · `ensure_shortcut`(아이콘 달린 `AOI Capacity.lnk`, MS-SHLLINK 를 직접 씀 — IDList 필수). 가드 `test_launcher_bat.py`.
 7. **`app.new` 는 완성·검증된 트리만.** `app.new.part` 에 만들고 검증 후 rename 한 것이 준비 신호. VERSION 은 스테이징 트리에만 쓴다.
 8. **사용자 문구는 `aoi_capacity/i18n/ko.py` 에만.** 위젯·업데이터·워커에 한국어 리터럴을 두지 않는다(로그 메시지는 예외).
    가드 `test_no_hardcoded_korean.py` 는 `cli.py`·`utils/config.py` 도 본다 — CLI 도움말·출력은 ko.py `CLI_*`, 설정 검사 문구는 `CFG_*`(C12·C13).
@@ -335,12 +339,12 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 - 사용자 데이터는 `%LOCALAPPDATA%\AOI_Capacity`(`utils/paths.data_root()`), 절대 `app/` 안이 아니다(업데이트가 `app/` 를 통째로 교체).
 
 ## 빌드·업데이트
-- `python scripts\build.py exe-lite` → `dist/AOI_Capacity_Lite/` (런처 exe + `python/` + `app/`, `.deps_installed` **없음**), `make_release_zip.py --lite` 가 검증 통과 시에만 zip 을 만든다.
+- `python scripts\build.py portable` → `dist/AOI_Capacity/`(`run_aoi.bat` · `run_aoi_debug.bat` · `run_collect.bat` + `python/`(라이브러리 포함) + `.deps_installed` + `app/`(+ `app/scripts/` bat 사본)), exe 가 있으면 검증 실패. `make_release_zip.py` 가 검증 통과 시에만 zip 을 만든다.
 - `requirements.txt` 는 PyQt6 와 truststore 뿐이다(QtWebEngine 제거 — 결과 화면이 브라우저로 옮겨갔다).
 - `utils/updater.py`(D61, P1 9/20): 기본 브랜치 SHA 비교 → **CI 게이트** `_ci_gate`(그 SHA 에 워크플로 파일 `tests.yml`·이름 `tests` 가 `completed/success` 인 run 이 있어야 함 — 없음·진행 중·실패·조회 불가는 전부 **보류(`held`)** 로 이유를 말하고 현재 버전 유지) →
   `archive/<40자 SHA>.zip`(브랜치 HEAD zip 이 아니다) → `_check_zip_entries`·`_safe_extract`(루트 폴더 하나 · 절대/`..`/드라이브/심링크/대소문자 충돌 거부 · 파일 수·용량 상한, 쓰기 전에 검사) →
   `app.new.part` 스테이징(허용 목록만) → `_verify_staged`(필수 파일, template `__DATA__`, style.qss 렌더, 예상 밖 최상위 항목 거부) → `app.new` rename. `_UPDATE_KEEP_ONLY` 의 이름은 실재해야 한다(`test_update_payload.py`).
-  **TLS 는 검증만 한다** — 인증서 검증 실패는 확인·적용 모두 `TlsVerifyError` 로 중단(무검증 재시도 없음, C01). 런처의 교체(`_promote_in_place`)는 파일마다 저널(prepared → old_moved → new_moved)을 남기고
+  **TLS 는 검증만 한다** — 인증서 검증 실패는 확인·적용 모두 `TlsVerifyError` 로 중단(무검증 재시도 없음, C01). 배포 폴더가 아닌 곳의 제자리 적용(`_promote_in_place`)은 파일마다 저널(prepared → old_moved → new_moved)을 남기고
   어느 단계에서 실패하든 그 항목과 앞 항목을 되돌린다(N02, 되돌리기까지 실패하면 `RollbackError` 가 파일 이름과 백업 이름을 적는다). pip 은 `PIP_TIMEOUT_SEC`(600) 상한·취소 콜백(C10).
   워크플로 이름이 바뀌면 `REQUIRED_WORKFLOW_FILE`/`REQUIRED_WORKFLOW_NAME` 도 같이 바꾼다.
 - `updater.DEFAULT_BRANCH` 는 오프라인 폴백 — GitHub 기본 브랜치가 바뀌면 함께 갱신한다.

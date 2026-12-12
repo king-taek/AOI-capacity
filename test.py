@@ -27,7 +27,7 @@
 
 실행(현장 PC — 앱과 같은 사용자로, 수집이 돌지 않을 때):
   * 옵션 없이 실행하면(IDE 실행 · 더블클릭) 측정 방식을 묻는다 — Enter 만 누르면 기본값(정밀).
-  * git 폴더: python test.py  · 배포본: `AOI_Capacity_Lite\\app\\` 에 두고 ..\\python\\python.exe test.py
+  * git 폴더: python test.py  · 배포본: `AOI_Capacity\\app\\` 에 두고 ..\\python\\python.exe test.py
   * 옵션으로 바로: python test.py --quick (약 10분) · --ask 를 붙이면 옵션이 있어도 묻는다.
   결과: `%LOCALAPPDATA%\\AOI_Capacity\\bench\\nas_bench_<시각>.json` 한 장을 첨부. Ctrl+C 로 멈춰도 그때까지 결과를 쓴다.
   결과에는 장비 경로·Job·Lot·Wafer 이름이 들어간다(분석용). `--max-minutes`(기본 50)를 넘으면 남은 단계를 건너뛴다.
