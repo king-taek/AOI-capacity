@@ -537,7 +537,7 @@ def _safe_extract(zip_path: Path, dest: Path, target_sha: str, emit) -> Path:
 # 사용자 PC 로 내려보내는 최상위 항목의 **허용 목록**(기본값 '안 보냄'). 여기 없는 것은 저장소 루트에 무엇이 있어도 가지 않는다.
 _UPDATE_TOP_ALLOW = ("main.py", "requirements.txt", "aoi_capacity", "scripts")
 # 최상위는 남기되 그 안에서 내려보낼 것만(기본값 '안 보냄' — 빌드 도구가 사용자 PC 로 새지 않게).
-_UPDATE_KEEP_ONLY = {"scripts": {"run_aoi.bat", "run_aoi_debug.bat", "run_collect.bat",
+_UPDATE_KEEP_ONLY = {"scripts": {"run_aoi.bat", "run_aoi_debug.bat", "run_collect.bat", "run_collector.bat",
                                 "make_sample.bat", "collect_sample.py",
                                 "make_wafer_logs.bat", "collect_wafer_logs.py",
                                 "share_probe.bat", "share_probe.py"}}

@@ -114,6 +114,7 @@ graphify 는 아래 '코드 지도' 절대로 쓴다.
   바이트 동일 재현 확인)가 수집 결과 HTML 의 embedded JSON 에서 만든다. 규칙의 **원본 정의는 이 JS** 다(RULES.md 와 다른 곳은 `scripts/README.md`).
   오프라인 단일 HTML 은 `python dev/tools/design_bundle.py`(표준 라이브러리, 가드 `test_design_bundle.py`)로 만들며 생성물은 커밋하지 않는다.
   업데이트 payload 는 **허용 목록**(`updater._UPDATE_TOP_ALLOW`: `main.py` · `requirements.txt` · `aoi_capacity` · `scripts`(`_UPDATE_KEEP_ONLY` 로 다시 거름) + 생성한 `VERSION`)뿐이다 — `docs/`·`dev/`·`진행상황.md` 는 들어가지 않는다(S01, 가드 `test_update_payload.py`).
+- 수집 창 실행 bat 는 `scripts/run_collector.bat`(12/12) — 코드 폴더에서 `python main.py` 대신 더블클릭. 파이썬은 exe-lite `..\..\python` → `.venv`·`venv` → `py` → `python` 순, 창을 띄우기 전에 `import PyQt6.QtWidgets` 로 확인해 실패면 이유 + pip 안내 + pause(스스로 설치하지 않음), 통과면 `start` + pythonw, `debug` 인자는 콘솔 유지. ASCII · CRLF, 배포본 포함(`_UPDATE_KEEP_ONLY`), 가드 `test_run_collector_bat.py`.
 - 코드 받기 도구는 `scripts/update_code.py`(+`update_code.bat`) — 브랜치는 파일 맨 위 `BRANCH` 상수.
   git 폴더면 fetch+ff-only(더티면 중단), zip 폴더면 바뀐 파일만 덮어쓰고 `_backup_…` 을 남긴다(가드: `test_update_code.py`).
 - 현장 샘플 수집 도구는 `scripts/collect_sample.py`(+`make_sample.bat`) — 표준 라이브러리만 쓰고 NAS 는 읽기만 하며

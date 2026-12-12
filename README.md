@@ -58,6 +58,10 @@ legacy 프로필 동일성의 근거일 뿐이며, 제품과 다른 곳(장비-�
 
 자세한 안내는 zip 안의 `설치방법.txt` 에 있습니다.
 
+## 수집기 띄우기 (코드 폴더)
+
+`python main.py` 대신 **`scripts\run_collector.bat` 을 더블클릭**하면 수집 창이 뜹니다(콘솔 창은 남지 않음). 창이 안 뜨면 이유를 보여 주고 멈추며, 콘솔을 띄워 두고 보려면 `scripts\run_collector.bat debug`.
+
 ## 최신 코드 받기
 
 `scripts\update_code.bat` 을 더블클릭하거나 `python scripts\update_code.py` 를 실행하면 이 폴더가 지정한 브랜치의
