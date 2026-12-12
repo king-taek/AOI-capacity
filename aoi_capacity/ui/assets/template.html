@@ -2419,7 +2419,7 @@ function errorsHtml(){
   /* 11/25(ERR-02 · ERR-10): 건수 · 대기 지표도 Error 가 난 Job 만, 'Lot n개 중' 은 발생 확률과 같은 시도 수(jobAtt) */
   const att=gk=>jobAtt[gk]||[0,0];
   const jobAll=PROB?Object.entries(jobAtt).filter(([,v])=>v[0]>0).sort(probSort).map(([gk,[e,a]])=>[gk,{...(jobAgg[gk]||{eN:0,eM:0,occ:0}),lots:a,eLots:e}])
-    :Object.entries(jobAgg).filter(([,A])=>A.eN>0).sort((a,b)=>MET?(b[1].eM-a[1].eM||b[1].eN-a[1].eN):(b[1].eN-a[1].eN||b[1].eM-a[1].eM)).map(([gk,A])=>[gk,{...A,lots:att(gk)[1],eLots:att(gk)[0]}]);
+    :Object.entries(jobAgg).filter(([,A])=>A.eN>0||(MET&&A.eM>0)).sort((a,b)=>MET?(b[1].eM-a[1].eM||b[1].eN-a[1].eN):(b[1].eN-a[1].eN||b[1].eM-a[1].eM)).map(([gk,A])=>[gk,{...A,lots:att(gk)[1],eLots:att(gk)[0]}]);
   const jobTotal=jobAll.length,jobArr=jobAll.slice(0,JCAP);
   /* 11/25(ERR-06): 발생 확률 막대의 끝(100%)은 뒤로 보낸 줄(시도 5회 미만)을 빼고 잰다 — 넘는 작은 줄은 칸 끝에서 잘리고 ▸ */
   const bigOf=(arr,a)=>{const b=arr.filter(x=>a(x)>=LOWN);return b.length?b:arr;};
