@@ -1406,3 +1406,38 @@ def test_lot_list_label_is_kla_name_with_camtek_code_and_search_stays_inside_wor
     near = _att("AOI-1", [f"NEAR{i:02d}X1" for i in range(3)], "02:00", lot="MAW-DIA 1030N", report="f.htm")
     assert _lot_keys(_lot_screen(near, lotQ="AWD")) == [] and len(_lot_keys(_lot_screen(near, lotQ="MAW"))) == 1
     assert len(_lot_keys(_lot_screen(near, lotQ="maw dia"))) == 1 and len(_lot_keys(_lot_screen(near, lotQ="1030"))) == 1
+
+
+def test_lot_target_classifier_needs_product_and_stage_and_reads_kla_aliases():
+    """12/12 '스캔을 어디에 했니' 발전: 주요 대상(TB500 RDL · TB500 PI · Kendall RDL · Kendall PI)은 Job 원문에 제품 낱말 **과** 단계 낱말이 둘 다 있을 때만.
+    TB500 FS · BS UBM · 2D@ 처럼 단계가 없으면 대상 아님, KLA 는 klaJobAlias 를 거친다(TB00 오타 포함), 단계 낱말은 단어 경계(PIDS · RDLX 는 아님)."""
+    pre = "ROOT-HVM-4DT-TB500-H-M1-"
+    cases = {("R_TB500_LIVE_PI3", "AOI-1"): ("TB500 PI", "PI3"), ("2D@RE-TB500_LIVE_RDL4", "AOI-1"): ("TB500 RDL", "RDL4"),
+             ("KENDALL_PI2 AOI-11 Copy", "AOI-1"): ("Kendall PI", "PI2"), ("Kendall-RDL1", "AOI-2"): ("Kendall RDL", "RDL1"),
+             ("TB500 FS", "AOI-1"): ("", ""), ("BS UBM TB500", "AOI-1"): ("", ""), ("TB500_PIDS", "AOI-1"): ("", ""),
+             ("RDL3_ONLY", "AOI-1"): ("", "RDL3"), (pre + "RDL3_K2", "KLA-1"): ("TB500 RDL", "RDL3"),
+             (pre + "SEQ_TB00_RDL1_(MULTI)_K2", "KLA-1"): ("TB500 RDL", "RDL1"), ("", "AOI-1"): ("", "")}
+    calls = []
+    for (job, dev) in cases:
+        calls += [f"lotCat({json.dumps(job)},{json.dumps(dev)})", f"lotStage({json.dumps(job)},{json.dumps(dev)})"]
+    out = screen([], meta("AOI-1", "AOI-2"), [[c] for c in calls])
+    got = {k: (out[2 * i], out[2 * i + 1]) for i, k in enumerate(cases)}
+    assert got == cases
+    assert globals_("LOT_TGT")["LOT_TGT"] == ["TB500 RDL", "TB500 PI", "Kendall RDL", "Kendall PI"]
+
+
+def test_lot_index_records_each_target_last_scan_and_skips_test_attempts():
+    """LOT 마다 대상별 마지막 스캔 시각(cats) · Test 아닌 마지막 시도(lastA), 색인은 파일의 마지막 스캔(end) — 기간 칩은 열람 시계가 아니라 이 값을 기준으로 한다."""
+    ids = [f"TGTA{i:02d}X1" for i in range(3)]
+    rows = _att("AOI-1", ids, "05:00", lot="LOT-T", report="a.htm", job="R_TB500_LIVE_RDL2") + \
+        _att("AOI-2", ids, "07:00", lot="LOT-T", report="b.htm", job="R_TB500_LIVE_PI3") + \
+        _att("AOI-2", ids, "09:00", lot="LOT-T TEST", report="c.htm", job="R_TB500_LIVE_PI4")
+    cats, last, end, first = screen(rows, meta("AOI-1", "AOI-2"), [[c] for c in [
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);const o={};for(const k in L.cats)o[k]=new Date(L.cats[k]).getHours();return o;})()",
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);return [L.lastA.job,L.lastA.cat,L.lastA.stg];})()",
+        "new Date(lotIndex().end).getHours()",
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);return L.atts.map(a=>a.cat);})()"]])
+    assert cats == {"TB500 RDL": 5, "TB500 PI": 7}                         # Test(09:00 PI4) 는 대상 시각에서 빠진다
+    assert last == ["R_TB500_LIVE_PI3", "TB500 PI", "PI3"]
+    assert end == 9
+    assert sorted(first) == ["", "TB500 PI", "TB500 RDL"]
