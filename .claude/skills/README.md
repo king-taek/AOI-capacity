@@ -20,7 +20,7 @@
   감사 모드의 HTML 보고서(`references/report-template.html` · `demo-shell.html`)는 Google Fonts 를 불러온다 — **개발용 보고서에만** 쓰고, 그 글꼴 링크나 CDN 을 결과 HTML(`template.html`)로 옮기지 않는다(바깥 요청 0건). 보고서는 기본으로 저장소 맨 위 `motion-audits/` 에 쓰이니 커밋하지 않는다.
   예시 코드는 React · Framer Motion 중심이다 — 이 저장소는 순수 JS 렌더 + 인라인 GSAP/animate.css 이므로 원리만 가져온다(`gsap` · `animate-css` 스킬 참고).
 - ponytail 은 **lite 또는 off** 로 쓴다(CLAUDE.md) — 이 저장소의 방어 코드(STALE · NAS 가드 · 범위 게이트)는 줄일 대상이 아니다. `/ponytail-review` · `/ponytail-audit` 위주.
-- graphify 는 `--code-only` 로 돌린다(`docs/` 는 `.graphifyignore` 로 빠져 있다). template.html 의 인라인 JS 까지 보려면 `python dev/tools/graphify_build.py --out <임시 폴더>` 를 쓴다 — 스킬의 기본 `/graphify .` 는 인라인 `<script>` 를 읽지 못한다.
+- graphify 는 `--code-only` 로 돌린다(`docs/` 는 `.graphifyignore` 로 빠져 있다). 지도는 `python dev/tools/graphify_map.py` 로 받거나 `--build` 로 만든다(`graphify_build.py` 가 template.html 의 인라인 JS 까지 넣는다) — 스킬의 기본 `/graphify .` 는 인라인 `<script>` 를 읽지 못한다. 쓰는 순서는 `CLAUDE.md` 의 '코드 지도' 절.
 
 ## 10/18 추가 설치 (사용자 요청 — 다양하게, 자동으로)
 
