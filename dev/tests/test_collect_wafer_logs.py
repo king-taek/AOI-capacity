@@ -33,7 +33,7 @@ def _report(job: str, setup: str, lot: str, wafers, status="Pass") -> str:
 
 
 def _make_nas(base: Path, rnd: random.Random):
-    """장비 두 대 · Lot 다섯 개. 각 Wafer 폴더에 공통 파일 · Wafer 마다 다른 파일 · .dat · 이미지 · 하위 폴더."""
+    """장비 두 대 · Lot 다섯 개. Report 날짜는 26-Sep-15 고정 — `--all` 은 둘러보기를 `--look-back`(기본 90일)으로 하므로 이 표본을 쓰는 시험은 `--look-back` 을 넉넉히 준다(12/16 날짜가 90일을 넘어 두 시험이 깨졌다). 각 Wafer 폴더에 공통 파일 · Wafer 마다 다른 파일 · .dat · 이미지 · 하위 폴더."""
     lots = [("AOI-1", "TB500_RDL4 - Multi", "LOTA", 2), ("AOI-1", "R_TB500_LIVE_PI2", "LOTB", 2),
             ("AOI-2", "TB500_RDL3 - Multi", "LOTC", 3), ("AOI-2", "Kendall_X", "LOTD", 2),
             ("AOI-2", "Other_Job", "LOTE RESCAN", 2)]
@@ -281,7 +281,7 @@ def test_all_never_exceeds_ten_zip_parts(tmp_path):
     roots = _make_nas(nas, random.Random(2))
     out = tmp_path / "out"
     assert tool.main(["--all", "--roots", *map(str, roots), "--out", str(out), "--no-encrypt",
-                      "--part-max", "40000", "--days", "100000"]) == 0     # 아주 작은 장으로 쪼개도
+                      "--part-max", "40000", "--days", "100000", "--look-back", "100000"]) == 0     # 아주 작은 장으로 쪼개도
     assert len(list(out.glob("*_part*.zip"))) <= 10
 
 
@@ -289,7 +289,7 @@ def test_encrypt_default_and_decode_round_trips(tmp_path):
     nas = tmp_path / "nas"
     roots = _make_nas(nas, random.Random(4))
     out = tmp_path / "out"
-    assert tool.main(["--all", "--roots", *map(str, roots), "--out", str(out), "--days", "100000"]) == 0
+    assert tool.main(["--all", "--roots", *map(str, roots), "--out", str(out), "--days", "100000", "--look-back", "100000"]) == 0
     encs = sorted(out.glob("*_part*.zip.enc"))
     assert encs and not list(out.glob("*_part*.zip"))         # 암호화가 기본 · 평문 zip 은 남기지 않는다
     assert not list(out.glob("*_요약.txt"))                    # 평문 요약도 밖에 두지 않는다
