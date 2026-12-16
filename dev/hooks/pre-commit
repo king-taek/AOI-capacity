@@ -7,7 +7,7 @@ staged=$(git -c core.quotepath=false diff --cached --name-only)
 code=$(printf '%s\n' "$staged" | grep -E '^(aoi_capacity|scripts|dev|main\.py|requirements\.txt)' || true)
 [ -z "$code" ] && exit 0
 printf '%s\n' "$staged" | grep -qx '진행상황.md' && exit 0
-printf '%s\n' "$staged" | grep -E '^docs/작업기록/' | grep -qv '/README\.md$' && exit 0
+printf '%s\n' "$staged" | grep -qE '^docs/작업기록/[0-9]{4}-[0-9]{2}-[0-9]{2}_[^/]+\.md$' && exit 0
 cat >&2 <<'MSG'
 ✗ 이번 커밋에 작업 기록이 없습니다.
 

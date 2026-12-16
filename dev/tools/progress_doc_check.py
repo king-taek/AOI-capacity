@@ -10,6 +10,7 @@ squash·merge 에서 마지막 커밋에 문서가 없을 수 있기 때문이�
 from __future__ import annotations
 
 import argparse
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,8 @@ from typing import Iterable, Sequence, Tuple
 
 DOC = "진행상황.md"
 FRAG_PREFIX = "docs/작업기록/"   # 12/17~ PR 마다 작업 기록 조각 파일 하나(README.md 는 조각이 아님)
+# worklog.fragments() 가 읽는 것만 기록으로 친다 — 바로 아래의 날짜_이름.md (하위 폴더 · 다른 확장자 · README 제외)
+FRAG_PATH = re.compile(r"^docs/작업기록/\d{4}-\d{2}-\d{2}_[^/\\]+\.md$")
 CODE_PREFIXES = ("aoi_capacity/", "scripts/", "dev/tests/", "dev/tools/", "dev/hooks/")
 CODE_FILES = ("main.py", "requirements.txt")
 
@@ -34,7 +37,7 @@ def check(changed: Iterable[str]) -> Tuple[bool, str]:
         return True, "코드 변경 없음 — 문서만 바뀐 변경은 진행상황.md 없이 통과"
     if DOC in files:
         return True, f"코드 {len(code)}개 변경 + {DOC} 동반"
-    frags = [f for f in files if f.replace("\\", "/").startswith(FRAG_PREFIX) and not f.endswith("/README.md")]
+    frags = [f for f in files if FRAG_PATH.match(f.replace("\\", "/"))]
     if frags:
         return True, f"코드 {len(code)}개 변경 + 작업 기록 조각 {frags[0]}"
     shown = ", ".join(code[:8]) + (" …" if len(code) > 8 else "")

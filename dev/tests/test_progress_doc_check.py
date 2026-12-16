@@ -31,6 +31,9 @@ def _load():
     (["aoi_capacity\\ui\\theme.py", "진행상황.md"], True),      # Windows 구분자도 코드로 본다
     (["aoi_capacity/collect.py", "docs/작업기록/2026-12-17_x.md"], True),   # 12/17~ PR 마다 조각 파일 하나
     (["aoi_capacity/collect.py", "docs/작업기록/README.md"], False),        # 안내 파일만 고친 건 기록이 아니다
+    (["aoi_capacity/collect.py", "docs/작업기록/old/2026-12-17_x.md"], False),  # 하위 폴더는 worklog 가 안 읽는다
+    (["aoi_capacity/collect.py", "docs/작업기록/2026-12-17_x.txt"], False),     # .md 만 조각
+    (["aoi_capacity/collect.py", "docs/작업기록/notes.md"], False),            # 날짜_이름 형식만
 ])
 def test_check_requires_the_doc_only_when_code_changed(changed, ok):
     mod = _load()
