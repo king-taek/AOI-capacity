@@ -520,6 +520,15 @@ def test_pi_jobs_are_not_split_by_a_few_pipe_rows():
     assert not any(j.startswith("R_TB500_LIVE_PI") and j.endswith(("-Multi", "-Single", "-미구분")) for j in jobs)
 
 
+def test_kendall_jobs_are_not_split_when_the_recipe_column_lists_every_recipe():
+    """12/16 D125(결정 14): 수집기가 Kendall 레시피 칸에 RecipesInfo 의 레시피를 전부 적어도(`x20|x5`) Job 은 PI 처럼 나누지 않는다."""
+    K = "R_MSFT_Kendall_0859275PD_BS-CAMTEK"
+    rows = [dict(w("AOI-17", "K1", "08:00", "08:05", lot="LOT-A", job=K, report="a.htm"), recipe="x20|x5", scan_mode="MULTI"),
+            dict(w("AOI-17", "K2", "10:00", "10:05", lot="LOT-B", job=K, report="b.htm"))]
+    jobs = set(run(rows, meta("AOI-17"))["pool"]["job"])
+    assert K in jobs and not any(j.startswith(K + "-") for j in jobs)
+
+
 def test_floor_and_maker_filters_combine():
     """10/5: 층(전체 · 2층 · 4층)과 장비 종류(전체 · Camtek · KLA)는 따로 고르고 함께 걸린다 — 4층 + KLA 면 4F-K* 만."""
     devs = ("AOI-1", "4F-AOI-01", "K1", "4F-K1")
@@ -791,6 +800,32 @@ def test_renamed_lot_reinspection_is_rescan_only_with_same_step_and_recipe():
     assert at(run(slot_ids), "AOI-1")["d"] == 0                           # 슬롯 번호 같은 짧은 ID 는 같은 실물로 보지 않는다
 
 
+def test_production_scan_after_a_test_lot_scan_is_scan_not_rescan():
+    """12/16 D125(결정 11 · LOTB-08): Test LOT 으로 본 Wafer 를 양산 LOT 으로 처음 보면 Scan — Test 시도는 Rescan 의 앞 시도가 아니다(LOT 화면과 같이)."""
+    A = "J1_6321_TEST-XKS_18-Sep-26_(01.00.00)_BatchReport.htm"
+    B = "J1_6321_XKS-161_18-Sep-26_(03.00.00)_BatchReport.htm"
+    WID = "38135F75EWB5"
+    rows = [w("AOI-1", WID, "00:10", "00:20", lot="TEST-XKS", report=A) | {"recipe": "x20"},
+            w("AOI-1", WID, "02:10", "02:30", lot="XKS-161", report=B) | {"recipe": "x20"}]
+    t = at(run(rows), "AOI-1")
+    assert (t["t"], t["r"], t["d"]) == (10, 20, 0)
+    again = rows + [w("AOI-1", WID, "04:10", "04:20", lot="XKS-161", report="J1_6321_XKS-161_18-Sep-26_(04.00.00)_BatchReport.htm") | {"recipe": "x20"}]
+    assert at(run(again), "AOI-1")["d"] == 10                             # 양산 PASS 뒤 다시 보면 그대로 Rescan
+
+
+def test_renamed_reinspection_reads_a_first_recipe_only_row_as_its_reports_multi_recipe():
+    """12/16 D125(결정 13): INI 를 못 찾아 첫 레시피(x20)만 남은 장도 같은 Report 의 멀티 값(x20|x5)으로 비교한다 — LOT 화면 lotRcpOf 와 같은 규칙."""
+    A = "J1_6321_0909-XKS_18-Sep-26_(01.00.00)_BatchReport.htm"
+    B = "J1_6321_XKS-161_18-Sep-26_(03.00.00)_BatchReport.htm"
+    WID, W2 = "38135F75EWB5", "38135F75EWB6"
+    rows = [w("AOI-1", WID, "00:10", "00:20", lot="0909-XKS", report=A) | {"recipe": "x20|x5"},
+            w("AOI-1", WID, "02:10", "02:30", lot="XKS-161", report=B) | {"recipe": "x20"},
+            w("AOI-1", W2, "02:30", "02:40", lot="XKS-161", report=B) | {"recipe": "x20|x5"}]
+    assert at(run(rows), "AOI-1")["d"] == 20
+    alone = [rows[0], rows[1]]                                            # 같은 Report 에 멀티 값이 없으면 다른 레시피 그대로
+    assert at(run(alone), "AOI-1")["d"] == 0
+
+
 def test_no_pattern_jobs_are_test_and_leave_utilization():
     rows = [w("AOI-1", "W1", "08:00", "09:00", job="No Pattern Mon_0901"), w("AOI-1", "W2", "10:00", "10:30")]
     t = at(run(rows), "AOI-1")
@@ -928,6 +963,17 @@ def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
     assert "재시도" in out and "재스캔(이름 바뀜)" in out and "재검사" not in out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
     assert "첫 검사" not in out and "다른 Job" not in out and "한 장 = 한 줄" not in out      # 10/25: 첫 검사 · 다른 Job 은 적지 않는다
     assert "같은 이력" not in out and out.count('class="lw mono') == 4
+
+
+def test_lot_tab_first_production_scan_after_a_test_lot_is_not_rescan():
+    """12/16 D125(결정 11 · LOTB-08): Test LOT 으로 본 뒤 양산으로 처음 본 것은 '재스캔' 이 아니다 — 모델의 Scan 과 같다."""
+    ids = [f"GRP{i:06d}X" for i in range(4)]
+    rows = [w("AOI-1", i, "00:10", "00:20", lot="TEST-DBM", report="a.htm") | {"recipe": "x20"} for i in ids] + \
+           [w("AOI-1", i, "02:10", "02:20", lot="DBM-1", report="b.htm") | {"recipe": "x20"} for i in ids]
+    keys = _lot_keys(_lot_screen(rows))
+    assert keys
+    body = "".join(_lot_screen(rows, k).split("<h1>스캔을 어디에 했니?</h1>")[-1] for k in keys)
+    assert '재스캔</p><p class="v num">0 wafer' in body and "재스캔(이름 바뀜)" not in body
 
 
 def test_scan_share_counts_only_rows_with_scan_sec_and_keeps_utilization():
@@ -1258,10 +1304,10 @@ def test_overkill_day_counts_pass_and_max_fault_and_lists_only_devices_with_over
     (html,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]])
     assert ">60%<" in html and "400개 이상 3장 / 5장" in html          # 500 · 1,500 · 상한 초과 / PASS 4(AOI-2 포함) + 상한 초과 1
     assert ">75%<" in html and "Overkill 3 / 4장 · 심한 2" in html        # AOI-1 줄
-    assert ">2장<" in html and "상한 초과 1장 포함" in html
+    assert ">2장<" in html and "Max 1장 포함" in html
     assert "제외 2장" in html                                             # Alignment Error · TEST Lot
     assert 'data-key="okd:AOI-1"' in html and 'data-key="okd:AOI-2"' not in html   # 오버킬이 난 장비만
-    assert "상한 초과 1" in html and "1,500" in html                      # LOT 줄: 표 · 최대 Defect(쉼표 원문도 읽음)
+    assert "Max 1" in html and "1,500" in html                      # LOT 줄: 표 · 최대 Defect(쉼표 원문도 읽음)
     (sev,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]], state={"okTier": "sev"})
     assert ">50%<" in sev and "심한 Overkill 기준" in sev                  # 심한 단계: 목록 순위·비율이 심한 기준(AOI-1 2 / 4), 카드 1은 늘 400↑
 
@@ -1280,7 +1326,7 @@ def test_overkill_excluded_count_follows_the_scope_and_tells_reasons():
     mt = meta("AOI-1", "K1")
     (day, kla, span) = (screen(rows, mt, [["okHtml"]])[0], screen(rows, mt, [["okHtml"]], state={"okMk": "kla"})[0],
                         screen(rows, mt, [["okHtml"]], state={"okMode": "span"})[0])
-    assert "분모 1장(PASS + 상한 초과 Error)" in day and "제외 4장 ⓘ" in day
+    assert "분모 1장(PASS + Max Error)" in day and "제외 4장 ⓘ" in day
     tip = day[day.index('data-key="ok:xn"'):day.index("제외 4장 ⓘ")]
     assert "건너뜀 1" in tip and "Error 1" in tip and "Test 1" in tip and "Defect 값 없음 1" in tip
     assert "제외 1장 ⓘ" in kla                                                # KLA 는 K1 의 건너뜀 하나

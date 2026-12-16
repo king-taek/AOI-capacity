@@ -131,6 +131,10 @@ class CollectResult:
                           "desc": K.OUTCOME_PARTIAL_DESC_FMT.format(reports=len(self.errors)), "action": "log", "tip": ""})
         elif self.errors and not items:
             items.append({"head": K.COLLECT_DONE_SEE_LOG, "desc": "", "action": "log", "tip": ""})
+        future = [(str(d["name"]), int(d.get("future") or 0)) for d in self.dev_meta if int(d.get("future") or 0) > 0]
+        if future:                                   # 12/16 D125(결정 19 · CORE-04): 로그 한 줄뿐이던 것을 알림에도 — 시계가 틀린 장비를 바로 보게
+            items.append({"head": K.OUTCOME_FUTURE_HEAD_FMT.format(n=sum(n for _d, n in future), names=", ".join(d for d, _n in future)),
+                          "desc": K.OUTCOME_FUTURE_DESC, "action": "", "tip": "\n".join(K.OUTCOME_FUTURE_TIP_FMT.format(device=d, n=n) for d, n in future)})
         return items
 
     @property

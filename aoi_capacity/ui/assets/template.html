@@ -82,6 +82,10 @@ button{font:inherit;color:inherit}
 .chart .flc{clip-path:inset(-100vh -100vw 0 -100vw)}
 .hbar>i.fl,.jbar>i.fl{border-top-left-radius:0;border-bottom-left-radius:0}
 .hbar>i.fl::before,.jbar>i.fl::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:var(--fx,0px);background:inherit}
+/* 12/16 D125(결정 5): TB500 · Kendall 장비 막대(.rbar>i)도 같은 방식 — 폭 전환(0.3s)을 없애고 flipBars 가 0.3초로 미끄러뜨린다. 틀 밖으로 나가는 앞쪽은 도는 동안만 가로로 자른다(중앙선 u 는 위아래로 4px 나와서 overflow 대신 clip-path) */
+.rbar>i{position:relative}.rbar>i.fl{border-top-left-radius:0;border-bottom-left-radius:0}
+.rbar>i.fl::before{content:"";position:absolute;top:0;bottom:0;right:100%;width:var(--fx,0px);background:inherit}
+.rbar.flc{clip-path:inset(-8px 0 -8px 0)}
 .seg button,.nav button,.btn,.callout,.rowbtn,.link{transition:background-color .16s,color .16s,border-color .16s}
 .stage{position:relative;overflow-x:clip}   /* 탭 전환의 가로 미끄러짐이 가로 스크롤을 만들지 않게. 팝업 뒤에서 움직이지 않는다(9/21 — 물러남 scale 이 '뒷배경 재생성' 으로 보였다) */
 /* .stage.behind 의 밝기 필터는 뺐다(11/25 ANIM-13) — 공유 덮개(deckscrim)가 이미 뒤를 어둡게 하고, 필터는 여는 순간 페이지 전체를 다시 그렸다 */
@@ -433,7 +437,7 @@ p.k .ii{font-size:11px;color:var(--ink-3);cursor:help}
 .lotmx .lc.cR{color:#1D3A5C}.lotmx .lc.cT{color:#3E2A63}.lotmx .lc.ok2,.lotmx .lc.ok3{color:#fff;font-weight:700}.lotmx .lc.no{background:#fff;box-shadow:inset 0 0 0 1px #DCE2E9}.lotmx .lc.sb,.lotmx .lh.sb,.lotmx .lst.sb,.lotmx .ldv.sb{margin-left:4px}.lotmx .lc.lwh{box-shadow:inset 0 2px 0 #5B8FD0,inset 0 -2px 0 #5B8FD0}
 .lotmx .lw,.lotmx .ldl{position:sticky;left:0;z-index:1;background:#fff;box-shadow:-16px 0 0 #fff,3px 0 0 #fff,8px 0 6px -6px rgba(16,24,40,.22)}.lotmxp>h3,.lotmxp>.lotleg2{position:sticky;left:0}.lotmx .ldl{align-self:stretch;display:flex;align-items:center}.lotmx .lw:hover,.lotmx .lw.on,.lotmx .lw.lwh{background:#EAF2FB}.lotmx .lw.on,.lotmx .lw.lwh{box-shadow:-16px 0 0 #fff,3px 0 0 #fff,8px 0 6px -6px rgba(16,24,40,.22)}
 .lotmx .ldv{border-bottom:0;background:#E3E9F0;border-radius:3px;padding:1px 2px}.lotmx .ldv.alt{background:#F2F5F8}.lotmx .lst{font-size:12px;font-weight:700;text-align:center;color:var(--gc);background:var(--gs);border-top:3px solid var(--gc);border-radius:2px;white-space:nowrap;overflow:hidden;padding:1px 0}.lotmx .lst.none{background:transparent;border-top-color:transparent}
-.lsl.vac{cursor:default;color:var(--ink-3)}.lsl.lwh{background:#EAF2FB;box-shadow:inset 0 0 0 1px #9DBCE0}.lotleg2{font-size:11.5px;color:var(--ink-3);margin:-2px 0 8px}.lotleg2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.lsl.vac{cursor:default;color:var(--ink-3)}.lsl.cf{cursor:default;color:#9A3412;background:#FFF4E5;box-shadow:inset 0 0 0 1px #F5C48A}.slcf{color:#9A3412}.lotmx .sn.cf{color:#9A3412;font-weight:700}.lsl.lwh{background:#EAF2FB;box-shadow:inset 0 0 0 1px #9DBCE0}.lotleg2{font-size:11.5px;color:var(--ink-3);margin:-2px 0 8px}.lotleg2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .lotwd{grid-column:1/-1;position:sticky;left:0;width:calc(min(100vw,1420px) - 415px);box-sizing:border-box;margin:4px 0 8px;padding:10px 12px;border:1px solid #CFE0F3;border-radius:8px;background:#F8FBFE;font-size:12px}.lotwd .wh1{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}.lotwd .wx{margin-left:auto;border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;padding:2px 6px;border-radius:4px}.lotwd .wx:hover{background:#EAF2FB}.lotwd .lotatt.head{font-size:11.5px}
 .lotempty{padding:24px 28px;color:#5A6673;font-size:13px;line-height:1.7}.lotempty h3{margin:0 0 8px;font-size:15px;color:var(--ink)}.lotempty ul{margin:0 0 10px;padding-left:18px}.lotempty .mono{color:var(--ink)}.lotnone{padding:10px 12px;font-size:12px;color:var(--ink-3);line-height:1.6}.lotnone b{color:var(--ink-2)}.lotnone .btn{margin-top:6px}.lp1>small,.lp1>.e,.lp1>.pill{white-space:nowrap;flex:none}.lp3{font-size:11px;color:#7A5A00}.lp3 b{color:#5A4300}.lotov{display:flex;flex-wrap:wrap;gap:4px;margin:-6px 0 12px}
 @media (max-width:860px){.lotgrid{grid-template-columns:minmax(0,1fr)}.rpt-dgrid{grid-template-columns:minmax(0,1fr)}}
@@ -446,7 +450,7 @@ p.k .ii{font-size:11px;color:var(--ink-3);cursor:help}
 .rpt-r .rn{font-weight:600;font-size:13px}.rpt-r .rv{font-weight:700;text-align:right;font-size:13.5px}.rpt-r .rd{text-align:right;font-size:12.5px;font-weight:600}
 .rowbtn.rpt-r.on .re.hi{color:var(--crit-ink)}   /* 고른 줄(연파랑) 위 작은 빨강은 진한 빨강(COLOR-10) */
 .rpt-r .re{font-size:12.5px;color:var(--ink-2)}.rpt-r .re.hi{color:var(--err);font-weight:700}.rpt-r .re small{font-weight:400}.rpt-r .rb{font-size:11.5px;color:var(--ink-3);text-align:right}
-.rbar{position:relative;height:22px;background:#F1F4F7;border-radius:5px;display:block}.rbar i{display:block;height:100%;border-radius:5px;transition:width .3s var(--ease),background-color .2s;background-image:linear-gradient(rgba(255,255,255,.18),rgba(0,0,0,.06))}
+.rbar{position:relative;height:22px;background:#F1F4F7;border-radius:5px;display:block}.rbar i{display:block;height:100%;border-radius:5px;transition:background-color .2s;background-image:linear-gradient(rgba(255,255,255,.18),rgba(0,0,0,.06))}
 .rbar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);text-decoration:none;transition:left .3s var(--ease)}
 .rpt-legend{display:flex;gap:16px;flex-wrap:wrap;padding:0 22px 6px;font-size:12px;color:var(--ink-3)}.rpt-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}.rpt-legend u{display:inline-block;width:2px;height:11px;background:var(--ink);margin-right:5px;vertical-align:-2px}
 .rpt-detail{padding:6px 22px 16px 22px;background:#F8FAFC;border-top:1px solid #EDF1F5;border-bottom:1px solid #EDF1F5}
@@ -818,7 +822,7 @@ bootShell({sceneReveals:false,settleMs:500,fadeMs:400,fadeDelayMs:100,fadeEase:"
       legacy(buildModelLegacy)는 디자인 세션의 make_aoi_data.js [원본] 이식이라 네 스위치를 끄면 그 스크립트와 같은 출력이 나온다(가드 test_dashboard_js).
    ④ 화면: 가동률 · Error · 추이 · 리포트 + 장비/Error/유형·Job 팝업 (docs/design/dashboard-redesign/app/AOI-Dashboard.dc.html 의 로직).
    ============================================================================ */
-const MODEL_VERSION=8;
+const MODEL_VERSION=9;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const p2=n=>String(n).padStart(2,"0");
@@ -1043,7 +1047,8 @@ function scanMode(r){const o=ownMode(r);if(o)return o;const f=MODE_FILL.get(r);r
 const modeSrc=r=>ownMode(r)?"own":(MODE_FILL.get(r)||[,""])[1];   /* own · rep · near · "" */
 /* 11/25(RDL-02): TB500 PI Job 은 멀티/단일로 나누지 않는다 — PI 는 모두 멀티스캔으로 본다(D81). 수집기가 PI 에서 판정 파일을 읽지 않아 근거는 레시피 칸 '|' 뿐인데,
    그것이 몇 행만 있어도 같은 장비 · Job 의 나머지가 D78 채우기로 전부 '-Multi' 가 되어 그 장비가 PI 비교에서 빠졌다(실데이터 PI 8.3만 행 중 '|' 3% → 26%). RDL 은 D76 그대로 */
-const PI_ONE_JOB=/R_TB500_LIVE_PI[234](?![0-9])/i;
+/* 12/16 D125(결정 14): 수집기가 TB500 PI · Kendall 의 레시피 칸에 RecipesInfo 의 레시피를 전부 적는다(`x20|x5`) — Kendall 도 PI 처럼 Job 을 나누지 않는다(D120) */
+const PI_ONE_JOB=/^(?!.*RDL).*(?:R_TB500_LIVE_PI[234](?![0-9])|KENDALL)/i;
 function modeJob(job,r){job=String(job||"");if(PI_ONE_JOB.test(job))return job;const m=scanMode(r),mj=HAS_MULTI.test(job);
   if(m==="M")return jobStem(job)+"-Multi";if(!mj)return job;return jobStem(job)+(m==="S"?"-Single":"-미구분");}
 const RT=new Set(['RE','RESCAN','REWORK','SRD','R']);
@@ -1111,10 +1116,16 @@ for(let i=0;i<rowsIn.length;i++){const r=rowsIn[i];
   for(const w of all){const k=w.dev+'\u0001'+(w.report||w.job+'\u0001'+w.lot);const g=rg.get(k)||{pass:false,cause:false};if(w.pass)g.pass=true;if(w.c)g.cause=true;rg.set(k,g);}
   for(const w of all){if(w.c||w.test||!/abort/i.test(w.status))continue;const g=rg.get(w.dev+'\u0001'+(w.report||w.job+'\u0001'+w.lot));if(!g.pass&&!g.cause)w.c='ABORTED';}}
 all.sort((a,b)=>a.t-b.t||a.idx-b.idx);
-/* D63: 앞선 시도의 결과가 PASS 일 때만 Rescan */
+/* 12/16 D125(결정 13): 한 Report 안에서 INI 를 못 찾아 첫 레시피(`x20`)만 남은 장은 그 Report 의 가장 많은 멀티 값(`x20|x5`)으로 읽는다 —
+   LOT 화면 `lotRcpOf` 와 같은 규칙. 아래 D87 레시피 비교에만 쓴다(행의 recipe 칸은 그대로). */
+{const g=new Map();for(const w of all){const k=w.dev+'\u0001'+(w.report||w.job+'\u0001'+w.lot);let L=g.get(k);if(!L)g.set(k,L=[]);L.push(w);}
+  for(const L of g.values()){const m=new Map();for(const w of L)if(w.rcp.includes('|'))m.set(w.rcp,(m.get(w.rcp)||0)+1);if(!m.size)continue;
+    let top='';for(const [v,n] of m)if(!top||n>m.get(top))top=v;const head=top.split('|')[0];for(const w of L)if(w.rcp&&w.rcp===head)w.rcp=top;}}
+/* D63: 앞선 시도의 결과가 PASS 일 때만 Rescan.
+   12/16 D125(결정 11 · LOTB-08): Test 시도(D64)는 앞선 시도로 남기지 않는다 — Test LOT 으로 본 뒤 양산으로 처음 본 장은 Scan(첫 스캔)이다 */
 {const seen=new Map(),seen2=new Map(); for(const w of all){const p=seen.get(w.key); w.rel=(p&&p.pass)?1:0;
   if(!w.rel&&w.key2){const q=seen2.get(w.key2); if(q&&q.pass&&q.key!==w.key&&q.rcp===w.rcp)w.rel=2;}   /* D87: Lot 이름이 바뀐 재검사(2 = 두 번째 키로 찾음) */
-  seen.set(w.key,w); if(w.key2)seen2.set(w.key2,w);}}
+  if(w.test)continue; seen.set(w.key,w); if(w.key2)seen2.set(w.key2,w);}}
 const genIso=metaIn&&metaIn.generated_iso?String(metaIn.generated_iso):"";
 const today=/^\d{4}-\d{2}-\d{2}/.test(genIso)?genIso.slice(0,10):null;
 /* JS-01: 장비 시계가 틀려 수집 시각 + 1일보다 늦은 시각의 행은 '오늘'(D40 — 수집 시각) 분모를 정하는 관측 종료에 넣지 않는다 — 행 하나가 모든 장비의 오늘 분모를 24시간으로 만들었다.
@@ -1741,8 +1752,8 @@ function listBars(root){const on=!!G()&&!reduced();for(const el of root.querySel
    차트는 값 글자(.v)도 같은 거리를 함께 움직인다. 도는 중에 또 바뀌면 지금 보이는 끝에서 다시. Error 목록(.errlist)은 0.2초 ease-out(9/23), 나머지 0.38초 --ease.
    처음 그려지는 막대 · 동작 줄이기 · 연출 꺼짐(시작 화면 뒤 첫 렌더)은 값만 적어 둔다. 읽기(배치)를 다 한 뒤에 쓴다 — 배치 계산은 한 번 */
 function flipBars(root){const on=!!G()&&!reduced(),todo=[];
-  for(const el of root.querySelectorAll(".chart .f,.hbar>i,.jbar>i")){const ch=el.classList.contains("f"),cur=ch?el.style.height:el.style.width,prev=el.__fb;el.__fb=cur;
-    if(prev===cur&&el.__fa&&el.__fa.playState==="running"){el.style.setProperty("--fx",el.__fx+"px");el.classList.add("fl");if(ch)el.parentElement.classList.add("flc");continue;}   /* 도는 중 다른 일로 다시 그려지면 morph 가 지운 꼬리 · clip 을 되살린다 */
+  for(const el of root.querySelectorAll(".chart .f,.hbar>i,.jbar>i,.rbar>i")){const ch=el.classList.contains("f"),cur=ch?el.style.height:el.style.width,prev=el.__fb;el.__fb=cur;
+    if(prev===cur&&el.__fa&&el.__fa.playState==="running"){el.style.setProperty("--fx",el.__fx+"px");el.classList.add("fl");if(ch||el.parentElement.classList.contains("rbar"))el.parentElement.classList.add("flc");continue;}   /* 도는 중 다른 일로 다시 그려지면 morph 가 지운 꼬리 · clip 을 되살린다 */
     if(!on||prev===undefined||prev===cur||typeof el.animate!=="function")continue;const p0=parseFloat(prev);if(!Number.isFinite(p0))continue;todo.push([el,ch,p0]);}
   const go=[];
   for(const [el,ch,p0] of todo){const box=el.parentElement,full=ch?box.clientHeight:box.clientWidth;if(!full)continue;
@@ -1751,12 +1762,12 @@ function flipBars(root){const on=!!G()&&!reduced(),todo=[];
     const now=ch?el.offsetHeight:el.offsetWidth,d=now-vis;el.__fv=now;
     if(Math.abs(d)<.5){for(const x of [el,ch?el.previousElementSibling:null])if(x&&x.__fa)x.__fa.cancel();continue;}   /* 이미 새 끝에 보이면 도는 것을 멈추기만 */
     go.push([el,ch,d,box]);}
-  for(const [el,ch,d,box] of go){const lab=ch?el.previousElementSibling:null,err=!!el.closest(".errlist");
-    const opt={duration:err?200:380,easing:err?"ease-out":"cubic-bezier(.16,1,.3,1)"},kf=ch?[{transform:`translateY(${d}px)`},{transform:"translateY(0)"}]:[{transform:`translateX(${-d}px)`},{transform:"translateX(0)"}];
+  for(const [el,ch,d,box] of go){const lab=ch?el.previousElementSibling:null,err=!!el.closest(".errlist"),rb=box.classList.contains("rbar");
+    const opt={duration:err?200:rb?300:380,easing:err?"ease-out":"cubic-bezier(.16,1,.3,1)"},kf=ch?[{transform:`translateY(${d}px)`},{transform:"translateY(0)"}]:[{transform:`translateX(${-d}px)`},{transform:"translateX(0)"}];
     for(const x of [el,lab])if(x&&x.__fa){const o=x.__fa;x.__fa=null;o.cancel();}
-    el.__fx=Math.max(0,-d);el.style.setProperty("--fx",el.__fx+"px");el.classList.add("fl");if(ch)box.classList.add("flc");
+    el.__fx=Math.max(0,-d);el.style.setProperty("--fx",el.__fx+"px");el.classList.add("fl");if(ch||rb)box.classList.add("flc");
     const a=el.animate(kf,opt);el.__fa=a;
-    const done=()=>{if(el.__fa!==a)return;el.__fa=null;el.classList.remove("fl");el.style.removeProperty("--fx");if(ch)box.classList.remove("flc");};a.onfinish=done;a.oncancel=done;
+    const done=()=>{if(el.__fa!==a)return;el.__fa=null;el.classList.remove("fl");el.style.removeProperty("--fx");if(ch||rb)box.classList.remove("flc");};a.onfinish=done;a.oncancel=done;
     if(lab&&lab.classList.contains("v")){const b=lab.animate(kf,opt);lab.__fa=b;b.onfinish=b.oncancel=()=>{if(lab.__fa===b)lab.__fa=null;};}}}
 function sweepBars(root){if(!G()||reduced()){for(const el of root.querySelectorAll("[data-bar]"))el.__bar=el.dataset.bar;return;}
   const fresh=[],changed=[];for(const el of root.querySelectorAll("[data-bar]")){if(el.__bar===undefined)fresh.push(el);else if(el.__bar!==el.dataset.bar)changed.push(el);el.__bar=el.dataset.bar;}
@@ -2295,21 +2306,21 @@ function okHtml(){
     +segHtml(S.segGroup(S.MAKERS,mk,k=>setState({okMk:k,okSel:null})))
     +segHtml(S.segGroup([{k:"day",label:"하루"},{k:"span",label:"기간 "+D.days.length+"일"}],mode,k=>setState({okMode:k})))
     +segHtml(S.segGroup([{k:"all",label:"Overkill 400↑"},{k:"sev",label:"심한 Overkill 1,000↑"}],tier,k=>setState({okTier:k})));
-  const tags=L=>(L.resc?`<span class="pill okr">재스캔</span> `:"")+(L.mf?`<span class="pill oks" title="Scan 2D - Max Fault Exceeded — 결함 상한을 넘어 스캔이 멈춘 장(Defect 값 없음)">상한 초과 ${L.mf}</span>`:"");
+  const tags=L=>(L.resc?`<span class="pill okr">재스캔</span> `:"")+(L.mf?`<span class="pill oks" title="Scan 2D - Max Fault Exceeded — 결함 상한을 넘어 스캔이 멈춘 장(Defect 값 없음)">Max ${L.mf}</span>`:"");
   const lotHead=`<div class="rowbtn okl head"><span>시각</span><span>Job</span><span>LOT</span><span class="r">Overkill</span><span class="r">심한</span><span class="r">최대 Defect</span><span></span></div>`;
   const lotRow=(L,showDay)=>{const go=okCanGo(L);return `<button type="button" class="rowbtn okl${go?"":" na"}" data-key="okl:${esc(L.dev+"|"+(L.rep||L.lot))}" data-h="${h(()=>okGoLot(L))}" title="${go?"어디서 스캔했는지 보기":"Wafer ID 를 읽지 못한 LOT 이라 '스캔을 어디에 했니?' 에서 열 수 없습니다"}"><span class="num">${showDay?md(L.day)+" ":""}${hhmm(L.t)}</span><span class="mono" title="${esc(L.job)}">${esc(klaJobAlias(L.job)||L.job)}</span><span class="mono lt" title="${esc(L.lot)}">${esc(L.lot||"(LOT 없음)")} ${tags(L)}${go?"":` <span class="pill" style="background:#EDF1F5;color:#5A6673">열 수 없음</span>`}</span><span class="num r"><b style="color:#8A5A12">${L.ov}</b>/${L.n}</span><span class="num r">${L.sev?`<b style="color:#B4561B">${L.sev}</b>`:"0"}</span><span class="num r">${L.mx?L.mx.toLocaleString():"—"}</span><span class="chev" aria-hidden="true">${go?"›":""}</span></button>`;};
   const noDev=!devOk.size;   /* 11/25(ERR-16): 고른 장비 종류의 기록이 이 파일에 없다(예: KLA) — 'Overkill 없음' 과 다르다 */
   const noDevTxt=`${mk==="kla"?"KLA":mk==="cam"?"Camtek":""} 장비 기록이 이 파일${state.floor!=="all"?"의 "+state.floor+"층":""}에 없습니다.`;
   const cards=`<section class="cards sm" style="margin-bottom:16px${noDev?";opacity:.45":""}">
     <div><p class="k">Overkill 비율</p><p class="v num">${pct(OV,N)}</p><p class="s">400개 이상 ${OV.toLocaleString()}장 / ${N.toLocaleString()}장</p></div>
-    <div><p class="k">심한 Overkill</p><p class="v num">${W.length?SV.toLocaleString()+"장":"—"}</p><p class="s">1,000개 이상${MF?` · 상한 초과 ${MF}장 포함`:""}</p></div>
+    <div><p class="k">심한 Overkill</p><p class="v num">${W.length?SV.toLocaleString()+"장":"—"}</p><p class="s">1,000개 이상${MF?` · Max ${MF}장 포함`:""}</p></div>
     <div><p class="k">Overkill 난 장비</p><p class="v num">${W.length?new Set(W.filter(w=>w.lvl>=TH).map(w=>w.dev)).size+"대":"—"}</p><p class="s">${devOk.size}대 중 · ${TH===2?"심한 Overkill":"Overkill"} 기준</p></div></section>`;
   /* 개별 조회: LOT · Wafer ID 검색(기간 무관) */
   const Q=(state.okQ||"").trim().toUpperCase(),Q2=Q.replace(/[^A-Z0-9]/g,"");
   let search="";
   if(Q){const hit=X.lots.filter(L=>devOk.has(L.dev)&&(L.lot.toUpperCase().includes(Q)||(Q2.length>=4&&L.ids.some(id=>id.includes(Q2))))).sort((a,b)=>b.t-a.t).slice(0,30);
     search=`<section class="panel" style="margin-bottom:16px" data-key="ok:search"><div style="padding:13px 18px 6px"><h2>검색 결과 <span class="muted" style="font-weight:400;font-size:12.5px">'${esc(state.okQ)}' · 기간과 무관 · LOT ${hit.length}개 — 누르면 어디서 스캔했는지</span></h2></div>${hit.length?lotHead+hit.map(L=>lotRow(L,true)).join(""):`<p class="ok-empty">맞는 LOT 이 없습니다.</p>`}</section>`;}
-  const top=`<div class="ok-top"><input class="inp" type="search" data-in="okQ" data-fk="ok:q" placeholder="LOT 이름 · Wafer ID 검색" value="${esc(state.okQ||"")}"><span class="muted" style="font-size:12px">분모 ${W.length.toLocaleString()}장(PASS + 상한 초과 Error)${XN?` · <span data-key="ok:xn" tabindex="0" style="cursor:help" data-tip="${esc((mode==="day"?md(day)+" 하루":"기간 "+D.days.length+"일")+" · 이 장비 종류 · 층에서 분모에서 뺀 장 — Defect 를 셀 수 없는 장\n"+OK_XWHY.filter(([k])=>XC[k]).map(([k,l])=>l+" "+XC[k].toLocaleString()).join(" · "))}">제외 ${XN.toLocaleString()}장 ⓘ</span>`:""}</span></div>`;
+  const top=`<div class="ok-top"><input class="inp" type="search" data-in="okQ" data-fk="ok:q" placeholder="LOT 이름 · Wafer ID 검색" value="${esc(state.okQ||"")}"><span class="muted" style="font-size:12px">분모 ${W.length.toLocaleString()}장(PASS + Max Error)${XN?` · <span data-key="ok:xn" tabindex="0" style="cursor:help" data-tip="${esc((mode==="day"?md(day)+" 하루":"기간 "+D.days.length+"일")+" · 이 장비 종류 · 층에서 분모에서 뺀 장 — Defect 를 셀 수 없는 장\n"+OK_XWHY.filter(([k])=>XC[k]).map(([k,l])=>l+" "+XC[k].toLocaleString()).join(" · "))}">제외 ${XN.toLocaleString()}장 ⓘ</span>`:""}</span></div>`;
   let body;
   if(mode==="day"){
     const devs=agg(w=>w.dev,W).filter(g=>hitOf(g)>0).sort((a,b)=>pr(hitOf(b),b.n)-pr(hitOf(a),a.n)||hitOf(b)-hitOf(a));
@@ -3088,7 +3099,7 @@ function lotFamily(pick){const X=lotIndex(),T=X.T;let ids=new Set(),L=null,all=n
       const prev=A.w.get(id);if(prev){ent.dups=(prev.dups||[]).concat([{...prev,dups:undefined}]);A.dup++;}
       A.w.set(id,ent);upd.push([id,{k1,k2,rcp,jk,pass,name:a.name}]);}
     if(!A.w.size)continue;
-    for(const [id,q] of upd){let hs=hist.get(id);if(!hs)hist.set(id,hs=[]);hs.push(q);}
+    if(!A.test)for(const [id,q] of upd){let hs=hist.get(id);if(!hs)hist.set(id,hs=[]);hs.push(q);}   /* 12/16 D125(결정 11 · LOTB-08): Test 시도는 뒤 스캔의 앞 이력이 아니다 — 모델과 같게 */
     let he=false,hr=false;
     for(const [id,x0] of A.w)for(const x2 of x0.dups?[...x0.dups,x0]:[x0]){A.n++;
       if(x2.pass){A.p++;if(x2.f!=null){A.f+=x2.f;A.fN++;}}else if(x2.c){if(A.test)A.te++;else{A.e++;if(!x){sum.eW.add(id);sum.eN++;he=true;}}}else A.s++;
@@ -3118,7 +3129,8 @@ function lotWh(id){if(_lotWh===id)return;_lotWh=id;for(const n of document.query
     if(n.classList.contains("lw")){let c=n.nextElementSibling;while(c&&c.classList.contains("lc")){c.classList.add("lwh");c=c.nextElementSibling;}}}}
 /* 11/25: 한 검사 안에서 같은 슬롯에 다른 Wafer 가 둘 이상이면 그 검사의 슬롯은 믿지 않는다 — 옛 장비(AOI-10 · 11 · 6 의 일부)는 ActiveSlot 이
    장마다 바뀌지 않아 14장이 모두 #13 처럼 찍혔다(실데이터 9개 Report). 그런 검사는 Slot 지도의 기준(칩)에서 뺀다(지도가 덮어써 한 칸만 남던 것). */
-function lotSlotsOk(a,sno){const at=new Map();for(const [id,x] of a.w){const n=sno(x);if(n==null)continue;if(at.has(n)&&at.get(n)!==id)return false;at.set(n,id);}return true;}
+/* 12/16 D125(결정 21 ③): 한 스캔의 슬롯 — by: 슬롯 → Wafer ID 들, bad: 충돌 Wafer → 사유(같은 슬롯 두 장 이상 · 한 장 두 슬롯 · 25 넘음). 예전에는 겹치면 나중 값이 덮어썼다(at.set) — 지우지 않고 '충돌' 로 보인다 */
+function lotSlotInfo(a,sno){const by=new Map(),bad=new Map();for(const [id,x] of a.w){const ns=[...new Set([x,...(x.dups||[])].map(sno).filter(n=>n!=null))];if(ns.length>1){bad.set(id,"한 장에 슬롯 "+ns.map(n=>"#"+n).join(" · "));continue;}if(!ns.length)continue;const n=ns[0];if(n<1||n>25){bad.set(id,"#"+n+"(1~25 밖)");continue;}if(!by.has(n))by.set(n,[]);by.get(n).push(id);}for(const [n,ids] of by)if(ids.length>1)for(const id of ids)bad.set(id,"#"+n+" 에 "+ids.length+"장");return {by,bad};}
 /* 12/2(현택): 검색 목록의 LOT 이름은 첫 스캔 이름이 아니라 `KLA 이름 (Camtek 3글자 코드)` — 한쪽만 알면 그쪽만. 근거는 Wafer ID 수(이름마다 그 이름으로 스캔된 서로 다른 Wafer 수).
    KLA 이름은 오타 철자(`TB500,INT650` · `TB500INT.543` · 끝 `@`)를 `TB500.INT###` 로 맞춰 합치고, 1위가 2위의 Wafer 2배 · 스캔 횟수 3배 어느 쪽도 못 넘으면(번호 오타 `INT592`/`INT692`) 번호를 틀리게 적느니 빼고 코드만 적는다.
    INT 모양이 아닌 KLA 이름(`TEST` · `1` · `ENG NEW PI TEST-6`)은 코드가 없거나 이름에 코드가 들어 있을 때만 쓴다. Camtek 코드가 둘 이상이면 1위의 절반 이상인 것을 `/` 로 함께 적는다. 표시 전용 — 묶기 · 검색(모든 이름) 은 그대로. */
@@ -3210,9 +3222,10 @@ function lotHtml(){
       /* 카세트 슬롯 번호(10/24, `slot_no` — WaferInfo.ini ActiveSlot · KLA 'Slot N;', AOI 레시피 검증과 같은 출처). 슬롯은 **검사마다** 다르다(재검사는 몇 장만 다른 자리에 꽂는다) —
          기준 검사 하나(기본: 슬롯을 아는 Wafer 가 가장 많은 검사, 같으면 앞 검사)를 골라 카세트 지도와 격자 줄 이름 · 순서에 쓴다 */
       const sno=x=>{const n=String(x&&x.r.slot_no||"").trim();return /^\d+$/.test(n)?+n:null;};
-      const sAtts=A.map((a,i)=>({a,i,n:[...a.w.values()].filter(x=>sno(x)!=null).length})).filter(o=>o.n&&!o.a.x&&lotSlotsOk(o.a,sno));
-      const sBase=sAtts.find(o=>o.a.k===state.lotSlotAtt)||sAtts.reduce((m,o)=>!m||o.n>m.n?o:m,null);
-      const slotNow=id=>sBase?sno(sBase.a.w.get(id)):null;
+      const sAtts=A.map((a,i)=>({a,i,s:lotSlotInfo(a,sno)})).map(o=>(o.n=[...o.a.w.keys()].filter(id=>sno(o.a.w.get(id))!=null&&!o.s.bad.has(id)).length,o)).filter(o=>(o.n||o.s.bad.size)&&!o.a.x);
+      /* 기준은 충돌 없는 스캔부터(옛 장비는 ActiveSlot 이 장마다 바뀌지 않아 한 슬롯에 몇 장이 몰린다) — 충돌 있는 스캔뿐이면 그 스캔을 '충돌' 과 함께 보인다 */
+      const sBase=sAtts.find(o=>o.a.k===state.lotSlotAtt)||sAtts.reduce((m,o)=>{const ok=!o.s.bad.size,mo=m&&!m.s.bad.size;return !m||ok>mo||(ok===mo&&o.n>m.n)?o:m;},null);
+      const slotNow=id=>sBase&&!sBase.s.bad.has(id)?sno(sBase.a.w.get(id)):null;
       const idsBySlot=[...F.ids].sort((p,q)=>(slotNow(p)??999)-(slotNow(q)??999)||(p<q?-1:1));
       const code=(a,id)=>{const x=a.w.get(id);return !x?"-":a.test?"T":x.pass?(x.tag==="re"||x.tag==="ren"?"R":"P"):x.c?"E":"S";};
       const COL={P:RUN,R:DUP,E:ERR,S:"#C9D2DC",T:TEST},CN={P:"PASS",R:"재스캔 PASS",E:"Error",S:"건너뜀·중단",T:"Test","-":"스캔 안 함"};
@@ -3239,7 +3252,7 @@ function lotHtml(){
       const xRuns=[];AC.forEach((a,i)=>{const r=xRuns[xRuns.length-1];if(r&&r.x===!!a.x&&!(hasStg&&sbCol.has(i)))r.a.push([a,i]);else xRuns.push({x:!!a.x,i,a:[[a,i]]});});
       const xRow=AC.some(a=>a.x)?`<span class="ldl">LOT</span>${xRuns.map(r=>r.x?`<span class="lxb${sbC(r.i)}" style="grid-column:span ${r.a.length}" title="${esc("다른 LOT 으로 묶인 스캔(같은 Wafer, 합치면 25 wafer 를 넘어 따로 묶음)\n"+r.a.map(([a,i])=>"스캔 "+(i+1)+" — "+xNm(a)).join("\n"))}">${r.a.length>=2?"다른 LOT":"다른"}</span>`:`<span class="lxb none${sbC(r.i)}" style="grid-column:span ${r.a.length}"></span>`).join("")}`:"";
       const head=`${stRow}<span class="ldl">장비</span>${runs.map((r,k)=>`<span class="ldv${k%2?" alt":""}${sbC(r.i)}" style="grid-column:span ${r.n}" title="${esc(r.d)}">${esc(r.n>=2?r.d:dshort(r.d))}</span>`).join("")}${xRow}<span class="ldl">스캔</span>${AC.map((a,i)=>`<span class="lh${sbC(i)}${a.x?" xc":""}" title="${esc("스캔 "+(i+1)+" · "+a.dev+" · "+a.lot+" · "+fmtT(a.t)+(a.x?"\n다른 LOT: "+xNm(a):""))}">${i+1}</span>`).join("")}`;
-      const slotLab=id=>{const n=slotNow(id);return n!=null?`<span class="sn">#${n}</span>`:`<span class="sn none">${sBase?"—":""}</span>`;};
+      const slotLab=id=>{const n=slotNow(id);return n!=null?`<span class="sn">#${n}</span>`:sBase&&sBase.s.bad.has(id)?`<span class="sn cf" title="${esc("슬롯 충돌 — "+sBase.s.bad.get(id))}">충돌</span>`:`<span class="sn none">${sBase?"—":""}</span>`;};
       /* 11/25(LOT-06): Wafer 이력은 누른 줄 바로 아래(격자 한 줄을 통째로) — 머리줄 · 닫기 · 다른 LOT 줄은 흐리게, 열리면 그 자리로 데려간다(lotAfter) */
       const wdHtml=id=>{const W=A.filter(a=>a.w.has(id));
         return `<div class="lotwd" data-key="lotwid"><div class="wh1"><b class="mono">${esc(id)}</b><span class="muted">이 Wafer 의 스캔 ${W.length}번</span><button type="button" class="wx" data-h="${h(()=>setState({lotWid:null}))}" aria-label="Wafer 이력 닫기">닫기 ✕</button></div>
@@ -3249,13 +3262,14 @@ function lotHtml(){
       const body=idsBySlot.map(idRow).join("");
       let slots;
       if(!sBase)slots=`<div class="panel" style="padding:12px 16px;margin-bottom:14px" data-key="lotslots"><h3 style="margin:0;font-size:14px">Slot No · Wafer ID <span class="muted" style="font-weight:400;font-size:12px">슬롯 번호가 아직 없습니다 — 수집 창 '기간 다시 읽기' 로 이 기간을 다시 읽으면 채워집니다</span></h3></div>`;
-      else{const at=new Map();for(const [id,x] of sBase.a.w){const n=sno(x);if(n!=null)at.set(n,id);}
-        const top=Math.max(25,...at.keys()),miss=F.ids.filter(id=>!sBase.a.w.has(id)||slotNow(id)==null);
-        const sCell=n=>{const id=at.get(n);if(!id)return `<span class="lsl vac"><b class="num">#${n}</b><span>—</span></span>`;const x=sBase.a.w.get(id),c=sBase.a.test?"T":x.pass?"P":x.c?"E":"S";
+      else{const at=sBase.s.by,bad=sBase.s.bad;
+        const top=25,miss=F.ids.filter(id=>(!sBase.a.w.has(id)||slotNow(id)==null)&&!bad.has(id));
+        const sCell=n=>{const ids=at.get(n)||[];if(!ids.length)return `<span class="lsl vac"><b class="num">#${n}</b><span>—</span></span>`;
+          if(ids.length>1)return `<span class="lsl cf" title="${esc("슬롯 충돌 — #"+n+" 에 "+ids.length+"장: "+ids.join(", "))}"><b class="num">#${n}</b><span>충돌 ${ids.length}장</span></span>`;const id=ids[0];const x=sBase.a.w.get(id),c=sBase.a.test?"T":x.pass?"P":x.c?"E":"S";
           return `<button type="button" class="lsl${state.lotWid===id?" on":""}" data-wid="${esc(id)}" data-h="${h(()=>setState({lotWid:state.lotWid===id?null:id}))}"><b class="num">#${n}</b><span class="mono">${esc(id)}</span>${c!=="P"?`<i class="lsd" style="background-color:${COL[c]}" title="${esc(CN[c])}"></i>`:""}</button>`;};
         const pickB=o=>`<button type="button" class="lsp${o===sBase?" on":""}" data-h="${h(()=>setState({lotSlotAtt:o.a.k}))}" title="${esc("스캔 "+(o.i+1)+" · "+o.a.dev+" · "+o.a.lot+" · "+fmtT(o.a.t))}">스캔 ${o.i+1} · ${esc(o.a.dev)} · ${o.n} wafer</button>`;
         slots=`<div class="panel" style="padding:12px 16px;margin-bottom:14px" data-key="lotslots"><h3 style="margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Slot No · Wafer ID <span class="muted" style="font-weight:400;font-size:12px">스캔 ${sBase.i+1} 기준 · ${esc(sBase.a.dev)} · ${fmtT(sBase.a.t)}</span>${sAtts.length>1?`<span class="lsps">${sAtts.slice(0,16).map(pickB).join("")}</span>`:""}</h3>
-          <div class="lotslots">${Array.from({length:top},(_,i)=>sCell(i+1)).join("")}</div>${miss.length?`<p class="muted" style="font-size:11.5px;margin:6px 0 0">이 스캔에 없는 ${miss.length} wafer: <span class="mono">${esc(miss.slice(0,8).join(", "))}</span>${miss.length>8?" …":""}</p>`:""}</div>`;}
+          <div class="lotslots">${Array.from({length:top},(_,i)=>sCell(i+1)).join("")}</div>${bad.size?`<p class="slcf" style="font-size:11.5px;margin:6px 0 0">슬롯 충돌 ${bad.size} wafer — 어느 값이 맞는지 몰라 지우지 않고 보여 줍니다: <span class="mono">${esc([...bad].slice(0,8).map(([id,why])=>id+" "+why).join(", "))}</span>${bad.size>8?" …":""}</p>`:""}${miss.length?`<p class="muted" style="font-size:11.5px;margin:6px 0 0">이 스캔에 없는 ${miss.length} wafer: <span class="mono">${esc(miss.slice(0,8).join(", "))}</span>${miss.length>8?" …":""}</p>`:""}</div>`;}
       if(wm)slots="";   /* Wafer 한 장이면 슬롯은 표의 결과 칸에 — 빈 지도는 그리지 않는다 */
       const mx=`<div class="lotmx" style="grid-template-columns:170px repeat(${AC.length},34px)">${head}${body}</div>`;
       const alOpen=!!state.lotAl,ovOpen=!!state.lotOv;
