@@ -3,7 +3,7 @@
     python dev/tools/progress_doc_check.py --base <기준 rev> --head <검사할 rev>
 
 `git merge-base <base> <head>` 부터 `<head>` 까지 바뀐 파일을 보고, 코드 경로(`CODE_PREFIXES` · `CODE_FILES`)가 하나라도 있으면
-`진행상황.md` 도 바뀌었어야 한다. 문서·샘플·보관물만 바뀐 변경은 통과. HEAD 한 커밋만 보지 않고 **범위**를 보는 이유는
+`진행상황.md` 나 작업 기록 조각(`docs/작업기록/*.md`, 12/17~)도 바뀌었어야 한다. 문서·샘플·보관물만 바뀐 변경은 통과. HEAD 한 커밋만 보지 않고 **범위**를 보는 이유는
 squash·merge 에서 마지막 커밋에 문서가 없을 수 있기 때문이다. 로컬 옵트인 후크(`dev/hooks/pre-commit`)와 같은 규칙, 표준 라이브러리만.
 종료 코드: 0 통과 · 1 코드만 바뀜 · 2 git 을 못 돌림.
 """
@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Iterable, Sequence, Tuple
 
 DOC = "진행상황.md"
+FRAG_PREFIX = "docs/작업기록/"   # 12/17~ PR 마다 작업 기록 조각 파일 하나(README.md 는 조각이 아님)
 CODE_PREFIXES = ("aoi_capacity/", "scripts/", "dev/tests/", "dev/tools/", "dev/hooks/")
 CODE_FILES = ("main.py", "requirements.txt")
 
@@ -33,9 +34,12 @@ def check(changed: Iterable[str]) -> Tuple[bool, str]:
         return True, "코드 변경 없음 — 문서만 바뀐 변경은 진행상황.md 없이 통과"
     if DOC in files:
         return True, f"코드 {len(code)}개 변경 + {DOC} 동반"
+    frags = [f for f in files if f.replace("\\", "/").startswith(FRAG_PREFIX) and not f.endswith("/README.md")]
+    if frags:
+        return True, f"코드 {len(code)}개 변경 + 작업 기록 조각 {frags[0]}"
     shown = ", ".join(code[:8]) + (" …" if len(code) > 8 else "")
-    return False, (f"코드가 바뀌었는데 {DOC} 가 함께 바뀌지 않았습니다: {shown}\n"
-                   f"  '작업 기록' 맨 위에 한 줄, 달라진 항목(지금 상태 · 확정된 결정 · 다음 할 일)을 고쳐 같이 넣어 주세요(CLAUDE.md '커밋').")
+    return False, (f"코드가 바뀌었는데 작업 기록({DOC} 또는 {FRAG_PREFIX} 조각)이 없습니다: {shown}\n"
+                   f"  {FRAG_PREFIX}YYYY-MM-DD_<이름>.md 조각 파일에 '- 날짜 — 무엇을·왜' 한 줄을 적어 같이 넣어 주세요(CLAUDE.md '커밋').")
 
 
 def changed_files(repo: Path, base: str, head: str) -> Sequence[str]:

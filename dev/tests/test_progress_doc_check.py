@@ -29,6 +29,8 @@ def _load():
     (["dev/samples/README.md", "archive/README.md"], True),
     ([], True),
     (["aoi_capacity\\ui\\theme.py", "진행상황.md"], True),      # Windows 구분자도 코드로 본다
+    (["aoi_capacity/collect.py", "docs/작업기록/2026-12-17_x.md"], True),   # 12/17~ PR 마다 조각 파일 하나
+    (["aoi_capacity/collect.py", "docs/작업기록/README.md"], False),        # 안내 파일만 고친 건 기록이 아니다
 ])
 def test_check_requires_the_doc_only_when_code_changed(changed, ok):
     mod = _load()
