@@ -2,7 +2,8 @@
 
 - 레시피: RDL 멀티 스캔 Report 에서 INI 를 못 찾은 장은 Report 표의 첫 레시피(`x20`)만 남아 한 검사에 'x20 · x20|x5' 로 적혔다
   (실데이터 RDL Report 4,407개 중 804개) — 같은 Report 의 멀티 값으로 읽는다(`lotRcpOf`, 표시 · 재시도/재스캔 판정만).
-- 슬롯: 한 검사 안에서 같은 슬롯에 다른 Wafer 가 둘 이상이면(옛 장비의 ActiveSlot 이 장마다 바뀌지 않음) 그 검사는 지도 기준에서 뺀다(`lotSlotsOk`)."""
+- 슬롯: 한 검사 안에서 같은 슬롯에 다른 Wafer 가 둘 이상이면(옛 장비의 ActiveSlot 이 장마다 바뀌지 않음) 그 검사는 지도 기준에서 뺀다(`lotSlotInfo`).
+  12/16 D125(결정 21 ③): 충돌 있는 검사뿐이면 그 검사를 기준으로 하되, 겹친 칸은 덮어쓰지 않고 '충돌' 로 보인다."""
 from __future__ import annotations
 
 from test_dashboard_js import _lot_keys, _lot_screen, w
@@ -39,3 +40,15 @@ def test_slot_map_skips_an_inspection_whose_slots_collide():
     (k,) = _lot_keys(_lot_screen(rows))
     out = _lot_screen(rows, k)
     assert '<span class="sn">#13</span>' not in out and '<span class="sn">#1</span>' in out and '<span class="sn">#2</span>' in out
+
+
+def test_slot_map_shows_a_collision_instead_of_overwriting_when_every_inspection_collides():
+    """12/16 D125(결정 21 ③): 예전에는 같은 슬롯의 두 장 중 나중 값이 덮어썼다 — 지금은 그 칸과 줄 이름에 '충돌'."""
+    rows = [r for r in _rows() if r["report"] == B]
+    for n, r in enumerate(rows):
+        r["slot_no"] = "7" if n < 2 else "30"                                     # 두 장이 #7 · 한 장은 25 넘음
+    (k,) = _lot_keys(_lot_screen(rows))
+    out = _lot_screen(rows, k)
+    assert "충돌 2장" in out and '<span class="sn">#7</span>' not in out and '<span class="sn">#30</span>' not in out
+    assert out.count('<span class="sn cf"') == 3 and "슬롯 충돌 3 wafer" in out and "#30(1~25 밖)" in out
+    assert out.count('class="lsl') - out.count('class="lsp') >= 25 and "#26" not in out  # 지도는 #1~#25 그대로

@@ -21,7 +21,9 @@ from aoi_capacity import collect, scope
 ROOT = Path(__file__).resolve().parents[2]
 DOC = ROOT / "진행상황.md"
 TEXT = DOC.read_text(encoding="utf-8") if DOC.exists() else ""
-RULES = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+#: 규칙의 요지는 CLAUDE.md, 자세한 설명은 docs/rules/*.md(12/16 나눔) — 숫자 대조는 둘을 합쳐 본다.
+RULE_FILES = [ROOT / "CLAUDE.md", *sorted((ROOT / "docs" / "rules").glob("*.md"))]
+RULES = "\n".join(f.read_text(encoding="utf-8") for f in RULE_FILES)
 SECTIONS = ["한 줄 요약", "지금 상태", "확정된 결정", "실물로 확인한 사실",
             "다음 할 일", "확인 대기", "작업 기록"]
 
@@ -88,6 +90,22 @@ def test_rules_are_not_copied_into_the_status_file():
     assert "## 절대 규칙" not in TEXT
 
 
+def test_rule_file_stays_a_short_map():
+    """CLAUDE.md 는 요지 + 지도만(12/16 — 125KB 로 커져 모든 PR 이 같은 줄을 고쳐 충돌했다). 설명은 docs/rules/ 로."""
+    size = len((ROOT / "CLAUDE.md").read_bytes())
+    assert size <= 20_000, f"CLAUDE.md 가 {size:,}바이트 — 자세한 설명은 docs/rules/ 주제 파일로 옮긴다"
+
+
+def test_every_rule_file_in_the_map_exists_and_is_listed():
+    """지도에 적힌 docs/rules 파일은 실제로 있고, docs/rules 의 파일은 모두 지도에 있다 — 못 찾는 설명은 없는 것과 같다."""
+    rules = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    named = set(re.findall(r"`docs/rules/([^`]+\.md)`", rules))
+    have = {f.name for f in (ROOT / "docs" / "rules").glob("*.md")}
+    assert named, "CLAUDE.md 지도에 docs/rules 파일이 없습니다"
+    assert named <= have, f"지도에만 있고 파일이 없다: {sorted(named - have)}"
+    assert have <= named, f"지도에 없는 규칙 파일: {sorted(have - named)}"
+
+
 def test_pre_commit_hook_is_shipped_and_opt_in():
     hook = ROOT / "dev" / "hooks" / "pre-commit"
     assert hook.is_file(), "dev/hooks/pre-commit 이 없습니다"
@@ -110,7 +128,7 @@ def _numbers(text: str, pattern: str) -> list[int]:
 FACTS = [
     # (이름, 코드 값, CLAUDE.md 에서 그 숫자를 적는 자리의 정규식 — 그룹 1 이 숫자)
     ("수집 범위 대수", lambda: len(scope.DEFAULT_SCOPE), r"현재 (\d+)대 전부"),
-    ("행 열 수(OUT_COLS)", lambda: len(collect.OUT_COLS), r"`collect\.OUT_COLS`, (\d+)열"),
+    ("행 열 수(OUT_COLS)", lambda: len(collect.OUT_COLS), r"`collect\.OUT_COLS`, \**(\d+)열"),
     ("ROW_SCHEMA_VERSION", lambda: collect.ROW_SCHEMA_VERSION, r"`ROW_SCHEMA_VERSION` (\d+)"),
     ("PARSER_VERSION", lambda: collect.PARSER_VERSION, r"`PARSER_VERSION` (\d+)"),
     ("MODEL_VERSION", template_facts.model_version, r"MODEL_VERSION (\d+)"),
@@ -124,9 +142,9 @@ def test_numbers_in_claude_md_match_the_code(name, code_value, pattern):
     """CLAUDE.md 가 적는 숫자는 코드가 정답이다. 그 숫자를 아직 적지 않은 항목(PARSER_VERSION)은 적히는 순간부터 검사된다."""
     found = _numbers(RULES, pattern)
     if not found:
-        pytest.skip(f"CLAUDE.md 에 '{name}' 숫자가 없다(적지 않은 것은 어긋난 것이 아니다)")
+        pytest.skip(f"CLAUDE.md · docs/rules 에 '{name}' 숫자가 없다(적지 않은 것은 어긋난 것이 아니다)")
     v = code_value()
-    assert all(n == v for n in found), f"CLAUDE.md 의 {name} {found} ≠ 코드 {v} — 문서를 코드에 맞춘다"
+    assert all(n == v for n in found), f"CLAUDE.md · docs/rules 의 {name} {found} ≠ 코드 {v} — 문서를 코드에 맞춘다"
 
 
 def test_progress_doc_numbers_match_the_code():

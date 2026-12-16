@@ -9,7 +9,7 @@
 /.gitignore export-ignore
 /*.md export-ignore
 /pytest.ini export-ignore
-/test.py export-ignore
+/scripts/field_measure.py export-ignore
 /scripts/build.py export-ignore
 /scripts/internal export-ignore
 /scripts/kla_survey.py export-ignore
