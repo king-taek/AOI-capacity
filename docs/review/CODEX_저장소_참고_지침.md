@@ -15,7 +15,7 @@
 
 | 순서 | 파일 | 무엇을 얻나 |
 |---|---|---|
-| 1 | `CLAUDE.md` | 절대 규칙 · 화면 구조 · 애니메이션 원칙(“틀은 그대로, 내용만”) · 색 · 용어의 정본. 특히 '화면 구조' · '레시피 탭' · '화면 기간' 절 |
+| 1 | `CLAUDE.md` · `docs/rules/` | 절대 규칙은 `CLAUDE.md`, 화면 구조 · 애니메이션 원칙(“틀은 그대로, 내용만”) · 색 · 용어의 정본은 `docs/rules/화면_시작_용어_연출.md`, '레시피 탭' · '화면 기간' 절은 `docs/rules/화면_탭.md` |
 | 2 | `진행상황.md` | **확정된 결정 표(D01~D78)** — 사용자가 직접 정한 것. 여기에 반하는 제안은 하지 말고, 바꾸고 싶으면 '질문' 으로. `## 작업 기록` 맨 위 몇 줄이 최근 변화 |
 | 3 | `aoi_capacity/ui/assets/template.html` | 화면 전부(CSS · 렌더 함수 · 모델). 아래 3절의 함수 지도로 찾아 들어가세요 |
 | 4 | `dev/tests/test_dashboard_browser.py` | Chromium 클릭 경로 테스트 — 지금 화면이 **어떻게 동작해야 하는지**의 실제 계약 |
@@ -23,7 +23,7 @@
 | 6 | `docs/design/dashboard-redesign/STATUS.md` | 9/19 디자인 시안과 지금 제품의 차이 — 시안으로 되돌리자는 제안을 피하기 위해 |
 | 참고 | `docs/review/` · `docs/audit/` · `docs/history/` | 지난 검토 · 감사 기록 — 이미 다뤄진 지적인지 확인 |
 
-계산 규칙(가동률 · Error · Rescan · INI 시각 · 멀티/단일 판정)은 `CLAUDE.md` '결과 화면 모델' 절과 template 의 `buildModelV3` · `fillModes` · `rcpIndex` 에 있습니다 — **검토 범위 밖**이지만, 화면 문구가 규칙을 틀리게 설명하고 있다면 그건 지적하세요.
+계산 규칙(가동률 · Error · Rescan · INI 시각 · 멀티/단일 판정)은 `docs/rules/화면_모델.md`('결과 화면 모델' 절)과 template 의 `buildModelV3` · `fillModes` · `rcpIndex` 에 있습니다 — **검토 범위 밖**이지만, 화면 문구가 규칙을 틀리게 설명하고 있다면 그건 지적하세요.
 
 ## 3. 화면 함수 지도 (template.html, 빠른 진입점)
 
