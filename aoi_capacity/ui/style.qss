@@ -25,6 +25,13 @@ QLabel[role="sub"] { color: $ink_3; font-size: 13px; }
 QLabel[role="help"] { color: $ink_2; font-size: 13px; }
 QLabel[role="muted"] { color: $ink_3; font-size: 12.5px; }
 QLabel[role="mono"] { font-family: $font_mono; font-size: 12.5px; color: $ink_2; }
+/* 12/16 상태 요약 줄(개편안 B 발전판) — 제목 아래 한 줄. 접근 못 한 장비는 빨간 글자 단추(누르면 장비 목록) */
+QLabel[role="summary"] { color: $ink_2; font-size: 13px; }
+QLabel[role="summarySep"] { color: $line_2; font-size: 13px; }
+QLabel[role="summaryOk"] { color: $good_ink; font-size: 13px; }
+QPushButton[role="summaryBad"] { background: transparent; border: none; color: $crit_ink; padding: 0px 2px; font-size: 13px; font-weight: 600; }
+QPushButton[role="summaryBad"]:hover { text-decoration: underline; }
+QPushButton[role="summaryBad"]:focus { border: 2px solid $nav_on; border-radius: 4px; padding: 0px 0px; }
 
 /* 패널(HTML .panel) */
 QFrame[role="card"] { background: $surface; border: 1px solid $line; border-radius: 13px; }

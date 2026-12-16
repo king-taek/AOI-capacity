@@ -657,3 +657,57 @@ def test_startup_update_check_does_not_interrupt_a_running_collect(window, style
     monkeypatch.setattr(mw.sheets, "error", lambda *a: None)
     window._on_update_failed(window._update_token, "boom")
     assert not window.overlay.isVisible()                  # 적용 실패는 자기 덮개를 닫는다
+
+
+def test_status_summary_line_shows_last_collect_and_survives_restart(window, styled_qapp):
+    """12/16 상태 요약 줄(개편안 B 발전판): 수집이 끝나면 제목 아래에 '마지막 수집 · 읽은 Report · 접근 못 한 장비'.
+    접근 못 한 장비 수를 누르면 장비 목록으로 가고, 요약은 설정 파일에 남아 창을 다시 열어도 보인다."""
+    from aoi_capacity import i18n
+    from aoi_capacity.utils import prefs
+    from aoi_capacity.workers.collector import CollectResult
+
+    K = i18n.KO
+    window.nav.set_current("collect")
+    page = window.collect_page
+    res = CollectResult(rows=10, devices=3, reports_read=1234,
+                        dev_meta=[{"name": "AOI-1"}, {"name": "AOI-2"}, {"name": "AOI-9", "error": "접근 거부"}])
+    window._on_collect_done(window._collect_token, res)
+    _pump(styled_qapp)
+    assert page._sum_when.text() == K.SUMMARY_LAST_FMT.format(when=K.SUMMARY_JUST_NOW)
+    assert page._sum_reports.text() == K.SUMMARY_REPORTS_FMT.format(n="1,234") and page._sum_reports.isVisible()
+    assert page._sum_bad.isVisible() and page._sum_bad.text() == K.SUMMARY_UNREACHABLE_FMT.format(n=1)
+    assert "AOI-9" in page._sum_bad.toolTip() and not page._sum_ok.isVisible()
+    page._sum_bad.click()
+    assert window.nav.current() == "devices"
+    window.nav.set_current("collect")
+    saved = prefs.load().extra["last_collect"]
+    assert saved["reports"] == 1234 and saved["unreachable"] == ["AOI-9"]
+
+    text = page._sum_reports.text()
+    page._last_summary = None                              # 창을 다시 연 것과 같다 — 기억을 비우고 설정 파일에 남긴 요약을 읽는다
+    page._sum_reports.setText("")
+    page.update_summary()
+    assert page._sum_reports.text() == text and not page._sum_bad.isHidden()
+
+    window._on_collect_done(window._collect_token, CollectResult(rows=10, devices=2, reports_read=5, dev_meta=[{"name": "AOI-1"}, {"name": "AOI-2"}]))
+    _pump(styled_qapp)
+    assert page._sum_ok.isVisible() and not page._sum_bad.isVisible()
+
+
+def test_status_summary_says_never_before_any_collect(window, styled_qapp):
+    from aoi_capacity import i18n
+    from aoi_capacity.ui.pages import collect_page as cp
+    from aoi_capacity.utils import paths, prefs
+
+    if paths.output_html("").exists():
+        paths.output_html("").unlink()
+    prefs.patch(extra={})
+    page = window.collect_page
+    page._last_summary = None
+    page.update_summary()
+    assert page._sum_when.text() == i18n.KO.SUMMARY_NEVER
+    assert page._sum_reports.isHidden() and page._sum_bad.isHidden() and page._sum_ok.isHidden()
+    now = 1_000_000.0
+    assert cp.ago_text(now - 30, now) == i18n.KO.SUMMARY_JUST_NOW
+    assert cp.ago_text(now - 12 * 60, now) == i18n.KO.SUMMARY_MIN_AGO_FMT.format(n=12)
+    assert cp.ago_text(now - 3 * 3600, now) == i18n.KO.SUMMARY_HOUR_AGO_FMT.format(n=3)
