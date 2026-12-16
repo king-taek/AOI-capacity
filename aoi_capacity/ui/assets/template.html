@@ -3185,7 +3185,7 @@ function lotMulti(X,q){const ws=[...new Set(String(q||"").trim().split(/[\s,;]+/
     const q2=lotNorm(w).replace(/[^A-Z0-9]/g,"");if(q2.length>=6){const m=[];for(const k of X.byW.keys())if(k.includes(q2)){m.push(k);if(m.length>1)break;}
       if(m.length===1){const W=X.byW.get(m[0]),a=lotLastOf(W);return {q:w,k:"wid",v:m[0],L:a.cl,a,how:"Wafer 일부",more:new Set(W.map(x=>x.cl)).size-1};}}
     return {q:w,k:null};});
-  const out=res.every(o=>o.k||idLike(o.q))?res:null;
+  const out=/[,;\n]/.test(String(q).trim())||res.every(o=>o.k||idLike(o.q))?res:null;   /* 쉼표 · 줄바꿈으로 나눴으면 여러 개가 분명 — 못 찾은 이름도 줄로. 띄어쓰기만이면 한 이름('maw dia')일 수 있어 지금 검색으로 */
   if(C.size>30)C.clear();C.set(key,out);return out;}
 /* Job 원문에서 제품 · 접두 낱말을 뺀 짧은 이름(R_TB500 LIVE_FS → FS) — 흐름 띠 끝의 단계 없는 스캔 */
 const lotJobShort=(job,dev)=>{const t=lotToks(lotJobText(job,dev)).filter(x=>!/^(R|TB0*500[A-Z]?|TB00|LIVE|KENDALL|A0|MULTI|SINGLE|ROOT|HVM|4DT|H|M\d|K\d)$/.test(x));return (t.join(" ")||String(job||"")).slice(0,14);};
