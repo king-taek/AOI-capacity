@@ -239,7 +239,7 @@ def pick_samples(infos, days: int, max_reports: int):
         same = [i for i in read if i["lot"] == e["lot"] and i["name"] != e["name"]]
         same.sort(key=lambda i: abs(i["mtime"] - e["mtime"]))
         for s in same[:2]:
-            add(s, f"같은 Lot({e['lot']}) 앞뒤 — 재스캔 확인용")
+            add(s, f"같은 LOT({e['lot']}) 앞뒤 — 재스캔 확인용")
     # 2) 다른 오류 유형도 한 개씩
     for kind in ("ID_READ_ERROR", "USER_ABORT", "ABORTED"):
         for i in read:
@@ -253,7 +253,7 @@ def pick_samples(infos, days: int, max_reports: int):
             by_suffix.setdefault(lot_parts(i["lot"])[1], []).append(i)
     for suffix, items in sorted(by_suffix.items()):
         for i in items[:2]:
-            add(i, f"Lot 표기 '{suffix or '(접미사 없음)'}' 대표")
+            add(i, f"LOT 표기 '{suffix or '(접미사 없음)'}' 대표")
     # 4) 최근 N일치 — 하루 가동률을 실제와 맞춰 보기 위해
     since = time.time() - days * 86400
     for i in read:
@@ -278,9 +278,9 @@ def copy_ini_for(info, scan_root: Path, out_dir: Path, max_ini: int, lines: list
         if str(lot_dir) in seen:
             return 0                       # 같은 Lot 을 가리키는 Report 가 여럿이면 한 번만 나열한다
         seen.add(str(lot_dir))
-    lines.append(f"\n[{info['name']}]\n  Lot 폴더: {lot_dir}")
+    lines.append(f"\n[{info['name']}]\n  LOT 폴더: {lot_dir}")
     if not os.path.isdir(lot_dir):
-        lines.append("  → 폴더 없음(이 Lot 의 Scanresult 가 지워졌거나 경로 규칙이 다릅니다)")
+        lines.append("  → 폴더 없음(이 LOT 의 Scanresult 가 지워졌거나 경로 규칙이 다릅니다)")
         return 0
     n = 0
     try:
@@ -396,7 +396,7 @@ def collect_one(root: Path, out_dir: Path, args) -> dict:
         except OSError as ex:
             why[i["name"]] += f" (복사 실패: {ex})"
 
-    scan_lines = [f"# {scan_root}", "# 고른 Report 의 Lot 폴더만 정확 경로로 한 번씩 나열했습니다(재귀 검색 없음).",
+    scan_lines = [f"# {scan_root}", "# 고른 Report 의 LOT 폴더만 정확 경로로 한 번씩 나열했습니다(재귀 검색 없음).",
                   "# INI 수정시각이 Report 시각보다 늦으면 다시 검사하며 덮어써졌을 수 있습니다."]
     seen_lots = set()
     n_ini = sum(copy_ini_for(i, scan_root, out_dir, args.max_ini, scan_lines, seen_lots) for i in chosen)
@@ -426,7 +426,7 @@ def collect_one(root: Path, out_dir: Path, args) -> dict:
     summary = [f"AOI 샘플 · {stamp(time.time())}", f"대상: {root}  (폴더: {rep_name} · {scan_name})",
                f"Report 전체 {len(infos)}개 (기간 {facts['oldest']} ~ {facts['newest']})",
                f"열어 본 Report {len(read)}개 · 담은 Report {len(chosen)}개 · 담은 INI {n_ini}개", "",
-               "■ Lot 작업 표기", *([f"   {k:<10} {v}건" for k, v in marks.most_common()] or ["   (없음)"]), "",
+               "■ LOT 작업 표기", *([f"   {k:<10} {v}건" for k, v in marks.most_common()] or ["   (없음)"]), "",
                "■ 상태 표시", *[f"   {k:<16} {v}건" for k, v in facts["status_flags"]], "",
                "■ Batch 시각 표기", *[f"   {k:<26} {v}건" for k, v in facts["batch_time_shapes"]],
                f"   읽지 못한 시각 {bad_time}건", "",

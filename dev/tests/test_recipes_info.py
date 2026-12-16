@@ -179,3 +179,28 @@ def test_rdl_wafer_that_stopped_before_recipesinfo_is_not_called_single(tmp_path
     old = {"reports": {"k": {"rows": [dict(by["W01"], scan_mode="SINGLE"), dict(by["W02"])]}}}
     assert collect._rederive_rows(old) >= 1
     assert [r["scan_mode"] for r in old["reports"]["k"]["rows"] if not r.get("kind")] == ["", "SINGLE"]
+
+
+def test_tb500_pi_and_kendall_write_every_recipe_from_recipesinfo(tmp_path, fake_nas, monkeypatch):
+    """12/16 D125(결정 14): TB500 PI · Kendall 은 RecipesInfo.ini 의 레시피를 레시피 칸에 전부 적는다(ScanLog 가 없어도). 결과 화면은 이 Job 을 나누지 않는다(D120)."""
+    monkeypatch.setattr(collect, "RDL_JOB_RE", re.compile(r"(?!)"))
+    monkeypatch.setattr(collect, "ALL_RECIPES_JOB_RE", re.compile(""))
+    nas, csv_path = fake_nas
+    (_wafer_dir(nas) / "RecipesInfo.ini").write_text(RECIPES_INFO, encoding="utf-8")
+    [r] = _rows(tmp_path, csv_path)
+    assert r["ini_match"] == "EXACT" and r["recipe"] == "x20|x5"
+
+
+def test_all_recipes_jobs_are_tb500_pi_and_kendall_only():
+    assert collect.is_all_recipes_job("R_TB500_LIVE_PI3") and collect.is_all_recipes_job("R_MSFT_Kendall_0859275PD_BS-CAMTEK")
+    assert not collect.is_all_recipes_job("TB500_RDL3 - Multi") and not collect.is_all_recipes_job("R_TB500 LIVE_FS")
+
+
+def test_other_jobs_keep_the_report_recipe_column(tmp_path, fake_nas, monkeypatch):
+    """D125 범위 밖 Job 은 예전처럼 Report 표의 레시피 하나(다른 Job 은 파일 열기를 늘리지 않는다, 10/5)."""
+    monkeypatch.setattr(collect, "RDL_JOB_RE", re.compile(r"(?!)"))
+    monkeypatch.setattr(collect, "ALL_RECIPES_JOB_RE", re.compile(r"(?!)"))
+    nas, csv_path = fake_nas
+    (_wafer_dir(nas) / "RecipesInfo.ini").write_text(RECIPES_INFO, encoding="utf-8")
+    [r] = _rows(tmp_path, csv_path)
+    assert r["recipe"] == "Default"
