@@ -1477,7 +1477,7 @@ def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer
     ids, rows = _flow_rows()
     lst = _lot_screen(rows, lotQ=ids[2][:6])
     row = lst.split(f'data-key="lp:wid:{ids[2]}"')[1].split("</button>")[0]
-    assert f"Wafer {ids[2]}</b>" in row and '<span class="lpa">→</span><span class="lpk">LOT</span><b class="mono">FLW</b>' in row and "<b>AOI-2</b>" in row and "08:00" in row
+    assert f"Wafer {ids[2]}</b>" in row and '<span class="lpa">→</span><span class="lpk">LOT</span><b class="mono lpln">FLW</b>' in row and "<b>AOI-2</b>" in row and "08:00" in row
     (k,) = _lot_keys(_lot_screen(rows))
     pick, hwst = screen(rows, meta("AOI-1", "AOI-2"), [["lotHtml"], [
         "(()=>{const m=new RegExp('data-key=\"lp:wid:" + ids[2] + "\" data-h=\"(\\\\d+)\"').exec(lotHtml());setState=s=>Object.assign(state,s);H[+m[1]]();return [state.lotPick,state.lotHw];})()"]],
