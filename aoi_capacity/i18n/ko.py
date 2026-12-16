@@ -82,6 +82,18 @@ DEV_EMPTY_HINT = "장비가 없습니다. '행 추가' 또는 '예시 목록 불
 
 # ── 수집 ───────────────────────────────────────────────────────────────
 COLLECT_PAGE_TITLE = "수집"
+# 12/16 상태 요약 줄(수집 개편안 B 발전판) — 제목 아래 한 줄: 마지막 수집 · 읽은 Report · 접근 못 한 장비
+SUMMARY_LAST_FMT = "마지막 수집 {when}"
+SUMMARY_NEVER = "아직 수집한 적 없음"
+SUMMARY_JUST_NOW = "방금"
+SUMMARY_MIN_AGO_FMT = "{n}분 전"
+SUMMARY_HOUR_AGO_FMT = "{n}시간 전"
+SUMMARY_SEP = "·"
+SUMMARY_REPORTS_FMT = "읽은 Report {n}개"
+SUMMARY_REPORTS_TIP = "지난 수집에서 새로 읽은 Report 수 — 전에 읽은 것은 캐시에서 가져와 세지 않습니다"
+SUMMARY_UNREACHABLE_FMT = "접근 못 한 장비 {n}대"
+SUMMARY_UNREACHABLE_NONE = "모든 장비 접근함"
+SUMMARY_UNREACHABLE_TIP_FMT = "{names}\n누르면 장비 목록으로 갑니다"
 # 상황별 수집 카드(9/23 — "어떤 상황에 어떤 옵션을 눌러야 하는지 직관적으로"): 제목 · 이럴 때 · 무엇을 하나 · 걸리는 시간
 COLLECT_SEC_TROUBLE = "다른 수집 방법"
 COLLECT_SEC_HTML = "결과 파일만 다시 만들기"

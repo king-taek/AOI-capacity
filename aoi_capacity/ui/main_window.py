@@ -340,6 +340,7 @@ class MainWindow(QMainWindow):
             toast += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED_FULL
             done += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED_FULL
         self.collect_page.append_log(toast)
+        self.collect_page.record_collect(result.reports_read, unreachable)   # 12/16: 제목 아래 상태 요약 줄 — 창을 다시 열어도 남는다
         self._refresh_last_collect()
         self.collect_page.show_done(done)
         for kind, wk, ok_dir in (("lot", "publish", result.published), ("full", "publish_full", result.published_full)):

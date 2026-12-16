@@ -59,6 +59,7 @@ class CollectResult:
     published_full: str = ""                             # 전체 배포를 올린 폴더(끝까지 올렸을 때만, 10/30)
     published: str = ""                                  # LOT 추적을 올린 배포 폴더(끝까지 올렸을 때만, 10/30) — 꺼짐이거나 실패면 빈 값
     stop_late: bool = False                              # 12/13 L2: 화면 만들기 · 배포 중에 중지를 눌렀다 — 화면은 끝까지 만들고 남은 배포만 건너뜀
+    reports_read: int = 0                                # 12/16: 이번 수집에서 새로 읽은 Report 수(수집 코어 stats 의 reports_read) — 수집 화면 상태 요약 줄
 
     @property
     def state(self) -> str:
@@ -228,7 +229,7 @@ class CollectorWorker(QThread):
                                elapsed=time.time() - started, warnings=warnings, cache_status=cache_status,
                                published=str(pub.get("dir", "")) if pub.get("ok") or pub.get("locked") else "",
                                published_full=str(pub.get("full_dir", "")) if pub.get("full_ok") or pub.get("full_locked") else "",
-                               stop_late=self._stop.is_set())
+                               stop_late=self._stop.is_set(), reports_read=int(stats.get("reports_read") or 0))
         for line in result.warning_lines:                 # 로그에도 남긴다 — 시트를 닫아도 사유가 보이게
             self.signals.log.emit(tok, line)
         self.signals.done.emit(tok, result)
