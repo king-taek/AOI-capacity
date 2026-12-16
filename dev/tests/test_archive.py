@@ -24,6 +24,10 @@ OLD_LOCATIONS = [
     "docs/design/dashboard-redesign/patch", "docs/design/dashboard-redesign/app/Err-Popup-A.dc.html",
     "docs/design/dashboard-redesign/app/AOI-4 해결 제안.dc.html", "docs/design/dashboard-redesign/app/aoi-recovery.json",
     "dev/samples/AOI_capacity_2026-09-16_3일치.html", "dev/samples/AOI_capacity_2026-09-17_30대.html",
+    # 12/13 저장소 청소(현택 "추천 1~7번")
+    "docs/proposals/rdl_2026-10-07.html", "docs/proposals/rdl_2026-10-07_preview.py",
+    "docs/review/handoff_2026-10-06",
+    "docs/audit/improvement_plan_2026-09-20.json", "docs/audit/improvements_2026-09-20.json",
 ]
 
 

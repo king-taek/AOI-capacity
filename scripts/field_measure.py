@@ -27,8 +27,9 @@
 
 실행(현장 PC — 앱과 같은 사용자로, 수집이 돌지 않을 때):
   * 옵션 없이 실행하면(IDE 실행 · 더블클릭) 측정 방식을 묻는다 — Enter 만 누르면 기본값(정밀).
-  * git 폴더: python test.py  · 배포본: `AOI_Capacity\\app\\` 에 두고 ..\\python\\python.exe test.py
-  * 옵션으로 바로: python test.py --quick (약 10분) · --ask 를 붙이면 옵션이 있어도 묻는다.
+  * git 폴더: python scripts\\field_measure.py  · 배포본: `AOI_Capacity\\app\\` 에 두고 ..\\python\\python.exe field_measure.py
+    (12/16 이름 바꿈 — 예전 이름 `test.py` 는 시험처럼 보여서 바꿨다. 하는 일은 같다)
+  * 옵션으로 바로: python scripts\\field_measure.py --quick (약 10분) · --ask 를 붙이면 옵션이 있어도 묻는다.
   결과: `%LOCALAPPDATA%\\AOI_Capacity\\bench\\nas_bench_<시각>.json` 한 장을 첨부. Ctrl+C 로 멈춰도 그때까지 결과를 쓴다.
   결과에는 장비 경로·Job·Lot·Wafer 이름이 들어간다(분석용). `--max-minutes`(기본 50)를 넘으면 남은 단계를 건너뛴다.
 """
@@ -63,7 +64,7 @@ def _find_app() -> str:
     for base in (here, os.path.join(here, "app"), os.path.dirname(here), os.path.join(os.path.dirname(here), "app"), os.getcwd()):
         if os.path.isfile(os.path.join(base, "aoi_capacity", "collect.py")):
             return base
-    raise SystemExit("aoi_capacity 패키지를 찾지 못했습니다 — test.py 를 저장소 맨 위나 배포본의 app 폴더에 두고 실행하세요.")
+    raise SystemExit("aoi_capacity 패키지를 찾지 못했습니다 — field_measure.py 를 저장소 scripts 폴더나 배포본의 app 폴더에 두고 실행하세요.")
 
 
 APP_BASE = _find_app()
