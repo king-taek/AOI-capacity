@@ -435,6 +435,19 @@ p.k .ii{font-size:11px;color:var(--ink-3);cursor:help}
 .lsl.vac{cursor:default;color:var(--ink-3)}.lsl.lwh{background:#EAF2FB;box-shadow:inset 0 0 0 1px #9DBCE0}.lotleg2{font-size:11.5px;color:var(--ink-3);margin:-2px 0 8px}.lotleg2 i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 .lotwd{grid-column:1/-1;position:sticky;left:0;width:calc(min(100vw,1420px) - 415px);box-sizing:border-box;margin:4px 0 8px;padding:10px 12px;border:1px solid #CFE0F3;border-radius:8px;background:#F8FBFE;font-size:12px}.lotwd .wh1{display:flex;gap:8px;align-items:baseline;margin-bottom:4px}.lotwd .wx{margin-left:auto;border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;padding:2px 6px;border-radius:4px}.lotwd .wx:hover{background:#EAF2FB}.lotwd .lotatt.head{font-size:11.5px}
 .lotempty{padding:24px 28px;color:#5A6673;font-size:13px;line-height:1.7}.lotempty h3{margin:0 0 8px;font-size:15px;color:var(--ink)}.lotempty ul{margin:0 0 10px;padding-left:18px}.lotempty .mono{color:var(--ink)}.lotnone{padding:10px 12px;font-size:12px;color:var(--ink-3);line-height:1.6}.lotnone b{color:var(--ink-2)}.lotnone .btn{margin-top:6px}.lp1>small,.lp1>.e,.lp1>.pill{white-space:nowrap;flex:none}.lp3{font-size:11px;color:#7A5A00}.lp3 b{color:#5A4300}.lotov{display:flex;flex-wrap:wrap;gap:4px;margin:-6px 0 12px}
+/* 12/16(현택 'LOT · Wafer 찾아보기' 다듬기): 목록 두 줄(이름 · Error n wafer / 마지막 스캔) · 여러 개 찾기 줄 · 스캔 흐름 띠 · 찾은 Wafer 한 줄과 강조. 다른 탭과 겹치지 않게 .lotgrid 아래로만 */
+.lotgrid .lsb{display:inline-block;flex:none;padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:16px;letter-spacing:.2px}
+.lotgrid .rowbtn.lotpick .lp1{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px;width:100%;min-width:0}.lotgrid .lp1>b.mono{min-width:0;overflow-wrap:anywhere}.lotgrid .lp1 .lpe{margin-left:auto}
+.lotgrid .lpe{white-space:nowrap;flex:none;font-size:11.5px;color:var(--ink-2)}.lotgrid .lpe b{font-weight:700}
+.lotgrid .lp2{display:flex;flex-wrap:wrap;align-items:center;gap:1px 5px;width:100%;min-width:0;font-size:11.5px;color:var(--ink-2)}.lotgrid .lp2>b{font-weight:600;color:var(--ink)}.lotgrid .lp2 .lpk{color:var(--ink-3)}.lotgrid .lp2 .lpt{margin-left:auto;color:var(--ink-3);white-space:nowrap}
+.lotgrid .lpa{color:var(--ink-3);flex:none}.lotgrid .lpln{font-weight:600;color:var(--ink);min-width:0;overflow-wrap:anywhere}.lotgrid .lpmiss .lp1 .bad{font-weight:600;font-size:11.5px}
+.lotgrid .lotflow{display:flex;flex-wrap:wrap;gap:6px 4px;align-items:center;margin:-4px 0 12px;font-size:12px}.lotgrid .lfk{font-size:11.5px;color:var(--ink-3);margin-right:4px;cursor:help}.lotgrid .lfa{color:var(--ink-3)}
+.lotgrid .lfc{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:2px 8px 2px 3px;cursor:default}.lotgrid .lfc.err{border-color:#E8B4AE}.lotgrid .lfc .lft{color:var(--ink-3)}.lotgrid .lfc .lpe{font-size:11.5px}
+.lotgrid .lfc.lfx{background:var(--surface-2);border-style:dashed}.lotgrid .lfj{display:inline-block;padding:0 5px;border-radius:4px;font-size:10.5px;font-weight:700;line-height:16px;color:var(--ink-2);background:#E3E8EE}
+.lotgrid .lothw{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:-4px 0 12px;padding:6px 10px;border:1px solid #9DBCE0;border-radius:8px;background:#EEF5FD;font-size:12.5px}.lotgrid .lothw .lhk{font-size:11.5px;font-weight:600;color:var(--nav-on)}.lotgrid .lothw b.mono{font-size:13.5px}.lotgrid .lothw .alb{border:1px solid #BCD3EC;background:#fff;border-radius:999px;font:inherit;font-size:12px;padding:2px 10px;cursor:pointer;color:var(--ink-2)}.lotgrid .lothw .alb:hover{border-color:var(--nav-on);color:var(--nav-on)}.lotgrid .lothw .wx{margin-left:auto;border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink-2);cursor:pointer;padding:2px 6px;border-radius:4px}.lotgrid .lothw .wx:hover{background:#DCEBFB}
+.lotgrid .lotatt.hw{background:#EEF5FD}.lotgrid .lotatt .lhd{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:0}.lotgrid .lotatt.hw .ix{color:var(--nav-on);font-weight:700}
+.lotgrid .lotmx .lw.hw{background:#D6E7FB;color:#123F73;font-weight:700;box-shadow:-16px 0 0 #fff,3px 0 0 #fff,8px 0 6px -6px rgba(16,24,40,.22),inset 3px 0 0 var(--nav-on)}.lotgrid .lotmx .lc.hw{box-shadow:inset 0 2px 0 #123F73,inset 0 -2px 0 #123F73}.lotgrid .lotmx .lc.no.hw{box-shadow:inset 0 0 0 1px #DCE2E9,inset 0 2px 0 #123F73,inset 0 -2px 0 #123F73}
+.lotgrid .lsl.hw{background:#D6E7FB;box-shadow:inset 0 0 0 2px var(--nav-on)}
 @media (max-width:860px){.lotgrid{grid-template-columns:minmax(0,1fr)}.rpt-dgrid{grid-template-columns:minmax(0,1fr)}}
 .rpt-scroll{overflow-x:auto}@media (max-width:820px){.rpt-in{min-width:680px}}
 .rpt-fam{font-size:11.5px;font-weight:700;color:var(--ink-3);padding:10px 12px 4px}
@@ -1505,6 +1518,10 @@ function init(){
   document.addEventListener("input",e=>{const el=e.target;const k=el&&el.dataset?el.dataset.in:null;if(!k||!INPUT_KEYS.has(k))return;
     if(k==="lotQ"){state.lotQ=el.value;clearTimeout(_lotQT);_lotQT=setTimeout(()=>{_lotQT=0;render();},LOT_Q_MS);return;}   /* LOT 검색: 120ms 더 안 칠 때 한 번만 그린다(값은 바로 state 에 — 그 사이 다른 렌더가 와도 입력이 지워지지 않는다) */
     setState({[k]:el.value});});
+  /* 12/16(여러 개 찾기): 한 줄 입력칸은 붙여넣은 줄바꿈을 지워 Wafer ID 들이 붙어 버린다 — 줄바꿈 · 탭이 든 글을 붙여넣으면 낱말 사이를 띄어 커서 자리에 넣는다(칸 전체를 덮지 않는다) */
+  document.addEventListener("paste",e=>{const el=e.target;if(!el||!el.dataset||el.dataset.in!=="lotQ")return;const cd=e.clipboardData||window.clipboardData;const t=cd&&cd.getData?cd.getData("text")||"":"";if(!/[\r\n\t]/.test(t))return;
+    e.preventDefault();const ins=t.split(/[\r\n\t]+/).map(x=>x.trim()).filter(Boolean).join(" "),v=el.value,a=el.selectionStart==null?v.length:el.selectionStart,b=el.selectionEnd==null?a:el.selectionEnd;
+    const pre=v.slice(0,a),post=v.slice(b),nv=pre+(pre&&!/\s$/.test(pre)?" ":"")+ins+(post&&!/^\s/.test(post)?" ":"")+post;el.value=nv;try{const c=nv.length-post.length;el.setSelectionRange(c,c);}catch(_){}el.dispatchEvent(new Event("input",{bubbles:true}));});
   /* 11/25(LOTA-11): '스캔을 어디에 했니?' 검색 칸에서 Enter = 첫 결과 열기, ↓ = 목록 첫 줄로 · 목록 안에서는 ↑↓ 로 옮겨 다닌다 */
   document.addEventListener("keydown",e=>{const el=e.target;if(!el||!el.closest||(e.key!=="Enter"&&e.key!=="ArrowDown"&&e.key!=="ArrowUp"))return;
     if(el.dataset&&el.dataset.in==="lotQ"){if(_lotQT){clearTimeout(_lotQT);_lotQT=0;render();}const b=document.querySelector(".lotlist .lotscroll button.lotpick");if(!b||e.key==="ArrowUp")return;e.preventDefault();if(e.key==="Enter")b.click();else b.focus();return;}
@@ -2268,7 +2285,7 @@ const okCanGo=L=>okLotKeys().has(L.dev+"\u0001"+L.rep);
 /* 11/25(ERR-08): 어디서 왔는지 남긴다 — 저쪽 화면이 누른 스캔 줄을 강조하고 '← Overkill 로' 가 탭과 스크롤 자리를 되돌린다(하루 · Job 은 state 에 그대로 있다) */
 function okGoLot(L){const X=lotIndex(),a=X.list.find(a=>a.dev===L.dev&&a.rep===L.rep);if(!a){toast("Wafer ID 를 읽지 못한 LOT 이라 '스캔을 어디에 했니?' 에서 묶을 수 없습니다");return;}
   const y=(typeof window!=="undefined"&&window.scrollY)||0;
-  state.viewDir=1;setState({view:"lot",lotPick:{k:"lot",v:a.cl.lot},lotQ:"",lotWid:null,lotSlotAtt:a.k,stack:[],modalDev:null,lotFrom:{view:"overkill",v:a.cl.lot,k:a.k,name:L.lot,y}});window.scrollTo(0,0);}
+  state.viewDir=1;setState({view:"lot",lotPick:{k:"lot",v:a.cl.lot},lotQ:"",lotWid:null,lotHw:null,lotSlotAtt:a.k,stack:[],modalDev:null,lotFrom:{view:"overkill",v:a.cl.lot,k:a.k,name:L.lot,y}});window.scrollTo(0,0);}
 function okBack(){const f=state.lotFrom;if(!f)return;state.viewDir=-1;setState({view:f.view,lotFrom:null});const y=f.y||0;setTimeout(()=>{try{window.scrollTo(0,y);}catch(e){}},60);}
 function okHtml(){
   const X=okIndex(),tier=state.okTier||"all",TH=tier==="sev"?2:1,mode=state.okMode||"day",by=state.okBy||"job",mk=state.okMk||"cam";
@@ -3140,17 +3157,64 @@ function lotLabel(L){if(L._lbl!==undefined)return L._lbl;
   else{const o=kr.filter(x=>!LOT_PH.test(x[0]));const d=dom(o);if(d&&(!code||code.split("/").some(c=>d.toUpperCase().includes(c))))k=d;}
   const two=code.includes("/")?code.split("/"):null;   /* 12/3(현택): 코드가 둘이면 많은 쪽 먼저, 뒤는 괄호 — AWD (NNH) */
   return L._lbl=k&&code&&k.toUpperCase()!==code?`${k} (${code})`:k||(two?`${two[0]} (${two[1]})`:code)||L.title;}
+/* 12/16(현택 'LOT · Wafer 찾아보기' 다듬기 — 새 화면 없이 검색 결과와 고른 LOT 만): 목록 줄 = 1줄 이름 + 'Error n wafer'(서로 다른 Error wafer 수),
+   2줄 '마지막 스캔: 단계 · 장비 · MM/DD HH:MM · n wafer' + 끝에 '장비 n대 · 08/19~'. 여러 Wafer ID · LOT 을 한꺼번에 · 스캔 흐름 띠 · Wafer 로 찾아 연 LOT 에서 그 Wafer 강조.
+   모두 시도의 dev · t · stg · e · test · rows(wafer_id · status) · cl 만 쓴다(배포판 12열로 충분). 전체 순회는 색인에 걸어 두는 지연 캐시(X._nm · X._mq)로만 */
+const lotWhen=t=>md(dk(new Date(t)))+" "+hhmm(t);
+/* 단계 배지(LOT_STG 색 — 표의 공정 묶음과 같은 색) */
+const lotStgB=st=>{if(!st)return "";const c=LOT_STG[st]||["#566376","#EDF1F5"];return `<span class="lsb" style="color:${c[0]};background:${c[1]}">${esc(st)}</span>`;};
+/* 시도 하나의 Error wafer(대표 ID 집합, Test 시도는 빈 집합) · LOT 전체의 서로 다른 Error wafer 수 — 시도 · LOT 에 걸어 둔다(그린 줄만 센다) */
+function lotErrIds(X,a){if(a._eI)return a._eI;const s=new Set();if(a.e&&!a.test)for(const r of a.rows){if(!causeOf(r.status))continue;const id=lotIdOk(r.wafer_id);if(id)s.add(X.canon(id));}return a._eI=s;}
+function lotErrW(X,L){if(L._eW!=null)return L._eW;const s=new Set();for(const a of L.atts)if(a.e)for(const id of lotErrIds(X,a))s.add(id);return L._eW=s.size;}
+const lotErrB=(n,tip)=>n?`<span class="lpe" title="${esc(tip)}">Error <b class="bad">${n}</b> wafer</span>`:"";
+/* Test 아닌 마지막 시도(없으면 마지막 시도) — 시도 목록은 시간 순 */
+const lotLastOf=W=>{for(let i=W.length-1;i>=0;i--)if(!W[i].test)return W[i];return W[W.length-1]||null;};
+const lotLastA=L=>L.lastA||L.atts[L.atts.length-1]||null;
+/* 여러 개 찾기: 띄어쓰기 · 쉼표 · 줄바꿈으로 나눈 낱말이 2개 이상이고, 낱말마다 ① 그대로 Wafer ID ② LOT 이름(목록 이름의 KLA 이름 · Camtek 코드 포함, 기호 무시 일치)
+   ③ Wafer ID 일부가 한 장에만 맞음 중 하나로 찾히거나 ID 모양(영문 · 숫자 섞인 6자 이상)이면 낱말마다 한 줄. 아니면 null(지금 검색 그대로 — 'TB500 INT311' 같은 한 이름).
+   → [{q, k:"wid"|"lot"|null, v, L, a(마지막 스캔), how, more(같은 이름의 다른 LOT 수)}] · 색인 · 검색어마다 한 번(X._mq) */
+function lotMulti(X,q){const ws=[...new Set(String(q||"").trim().split(/[\s,;]+/).filter(Boolean))];if(ws.length<2)return null;
+  const key=ws.join(" "),C=X._mq||(X._mq=new Map());if(C.has(key))return C.get(key);
+  if(!X._nm){const nm=X._nm=new Map(),add=(k,L)=>{if(!k)return;let a=nm.get(k);if(!a)nm.set(k,a=[]);if(!a.includes(L))a.push(L);};
+    for(const L of X.byLot.values()){for(const n of L.names.keys())add(lotNorm(n),L);const lb=lotLabel(L)||"",m=/^(.*?)(?: \((.*)\))?$/.exec(lb);
+      if(m){add(lotNorm(m[1]),L);for(const c of (m[2]||"").split("/"))add(lotNorm(c),L);}}}
+  const idLike=w=>{const n=lotNorm(w);return n.length>=6&&/\d/.test(n)&&/[A-Z]/.test(n);};
+  const res=ws.map(w=>{const id0=lotIdOk(w);
+    if(id0){const id=X.canon(id0),W=X.byW.get(id);if(W&&W.length){const a=lotLastOf(W);return {q:w,k:"wid",v:id,L:a.cl,a,how:"Wafer",more:new Set(W.map(x=>x.cl)).size-1};}}
+    const ex=X._nm.get(lotNorm(w));if(ex&&ex.length){const L=ex.reduce((m,x)=>x.last>m.last?x:m);return {q:w,k:"lot",v:L.lot,L,a:lotLastA(L),how:"LOT",more:ex.length-1};}
+    const q2=lotNorm(w).replace(/[^A-Z0-9]/g,"");if(q2.length>=6){const m=[];for(const k of X.byW.keys())if(k.includes(q2)){m.push(k);if(m.length>1)break;}
+      if(m.length===1){const W=X.byW.get(m[0]),a=lotLastOf(W);return {q:w,k:"wid",v:m[0],L:a.cl,a,how:"Wafer 일부",more:new Set(W.map(x=>x.cl)).size-1};}}
+    return {q:w,k:null};});
+  const out=res.every(o=>o.k||idLike(o.q))?res:null;
+  if(C.size>30)C.clear();C.set(key,out);return out;}
+/* Job 원문에서 제품 · 접두 낱말을 뺀 짧은 이름(R_TB500 LIVE_FS → FS) — 흐름 띠 끝의 단계 없는 스캔 */
+const lotJobShort=(job,dev)=>{const t=lotToks(lotJobText(job,dev)).filter(x=>!/^(R|TB0*500[A-Z]?|TB00|LIVE|KENDALL|A0|MULTI|SINGLE|ROOT|HVM|4DT|H|M\d|K\d)$/.test(x));return (t.join(" ")||String(job||"")).slice(0,14);};
+/* 고른 LOT 의 스캔 흐름 한 줄: 단계 낱말이 있는 시도(Test · 다른 LOT 줄 제외)를 시간 순으로, 같은 단계가 이어지면 한 칸(표의 공정 묶음과 같은 묶음 · 같은 색).
+   칸 = 단계 배지 · 장비 · 날짜(다르면 ~) · (Error n wafer — 그 칸 시도들의 서로 다른 Error wafer 수). 마지막 단계 뒤에 단계 없는 스캔(FS 등)이 있으면 회색 칸으로 붙인다(띠가 끝난 곳을 '진행 끝' 으로 잘못 읽지 않게) */
+function lotFlowHtml(A){const G=[],tail=[];
+  for(const a of A){if(a.x||a.test)continue;const st=a.stg!=null?a.stg:lotStage(a.job,a.dev);
+    if(!st){const j=lotJobShort(a.job,a.dev),l=tail[tail.length-1];if(l&&l.j===j)l.a.push(a);else tail.push({j,a:[a]});continue;}
+    tail.length=0;const g=G[G.length-1];if(g&&g.st===st)g.a.push(a);else G.push({st,a:[a]});}
+  if(!G.length)return "";
+  const fD=t=>md(dk(new Date(t))),dv=as=>{const s=[...new Set(as.map(a=>a.dev))];return s.length>2?s.slice(0,2).join(", ")+` 외 ${s.length-2}`:s.join(", ");};
+  const span=as=>{const t0=fD(as[0].t),t1=fD(as[as.length-1].t);return t0+(t1!==t0?"~"+t1:"");};
+  const eW=as=>{const s=new Set();for(const a of as)for(const [id,x0] of a.w)if((x0.dups?[...x0.dups,x0]:[x0]).some(x=>x.c))s.add(id);return s.size;};
+  const tipOf=(h,as)=>h+"\n"+as.map(a=>`${lotWhen(a.t)} · ${a.dev}${a.e?` · Error ${a.e} wafer`:""}`).join("\n");
+  const chips=G.map((g,i)=>{const e=eW(g.a);
+    return `${i?'<span class="lfa">→</span>':""}<span class="lfc${e?" err":""}" title="${esc(tipOf(g.st+(e?` · Error ${e} wafer`:""),g.a))}">${lotStgB(g.st)}<b>${esc(dv(g.a))}</b><span class="lft num">${span(g.a)}</span>${e?`<span class="lpe">(Error <b class="bad">${e}</b> wafer)</span>`:""}</span>`;}).join("");
+  const last=tail.slice(-2).map(t=>`<span class="lfa">→</span><span class="lfc lfx" title="${esc(tipOf("단계 낱말이 없는 Job — "+t.a[0].job,t.a))}"><span class="lfj">${esc(t.j)}</span><b>${esc(dv(t.a))}</b><span class="lft num">${span(t.a)}</span></span>`).join("");
+  return `<div class="lotflow" data-key="lotflow"><span class="lfk" title="단계가 있는 스캔을 시간 순으로 — 같은 단계가 이어지면 한 칸(아래 표의 공정 묶음과 같음)">스캔 흐름</span>${chips}${last}</div>`;}
 function lotHtml(){
   const lotOnly=!!meta.lot_only;   /* 배포판(10/27 · 10/29): 상단 카드 · 배치 시간 · 구분 · Report · Slot 지도 없음, Wafer × 검사는 원본과 같다 */
   const X=lotIndex(),Q=(state.lotQ||"").trim().toUpperCase(),pick=state.lotPick,mk=state.lotMk||"all";
   const LF=state.lotFrom&&pick&&pick.k==="lot"&&pick.v===state.lotFrom.v?state.lotFrom:null;   /* 11/25(ERR-08): Overkill 에서 누르고 온 스캔 — 강조 · 눌렀던 이름 · 되돌아가기 */
   const fmtT=t=>{const d=new Date(t);return md(dk(d))+" "+hhmm(t);};
-  const SR=lotSearch(state.lotQ||"",mk),list=SR.list;   /* 기호 무시 · 장비 이름 · ID 없는 Report(11/25) */
+  const MR=lotMulti(X,state.lotQ);   /* 12/16: 여러 Wafer ID · LOT 을 한꺼번에(띄어쓰기 · 쉼표 · 줄바꿈) — 낱말마다 한 줄. 아니면 지금 검색 그대로 */
+  const SR=MR?{list:MR.filter(o=>o.k),dev:null,devN:0,widN:0}:lotSearch(state.lotQ||"",mk),list=SR.list;   /* 기호 무시 · 장비 이름 · ID 없는 Report(11/25) */
   const wTot=SR.widN;   /* 11/25(LOTA-04): 맞은 Wafer 전체 수 — 목록에는 12개까지 */
-  const shown=list.slice(0,40);
-  const QN=lotNorm(state.lotQ),errN=L=>L.eA;   /* Error 난 스캔 수(Test 스캔 제외, D64) */
+  const shown=MR?[]:list.slice(0,40);
+  const QN=lotNorm(state.lotQ);
   const fmtD=t=>md(dk(new Date(t)));
-  const devPath=dv=>{const a=dv.slice(0,4).map((d,i)=>i&&/^AOI-/.test(dv[0])&&/^AOI-\d/.test(d)?d.slice(4):d);return a.join(" → ")+(dv.length>4?` 외 ${dv.length-4}`:"");};   /* 11/25(LOTE-06): 거친 장비를 처음 거친 순으로(첫 이름만 AOI-) */
   const dupT=new Map();for(const o of shown)if(o.L)dupT.set(lotLabel(o.L),(dupT.get(lotLabel(o.L))||0)+1);
   const hiQ=n=>{const k=n.toUpperCase().indexOf(Q);return k<0?esc(n):esc(n.slice(0,k))+"<b>"+esc(n.slice(k,k+Q.length))+"</b>"+esc(n.slice(k+Q.length));};
   /* 장비로 찾으면 그 장비 묶음 머리 · 날짜 머리, 그 아래 이름 · Wafer 결과 머리 */
@@ -3158,18 +3222,28 @@ function lotHtml(){
       if(!pv||!pv.dt)return `<p class="lpday">장비 ${esc(o.dev)} 에서 스캔한 LOT · 최근 순${SR.devN>LOT_DEV_MAX?` (${LOT_DEV_MAX}개 / ${SR.devN}개)`:""}</p><p class="lpday d">${md(d)}</p>`;
       return dk(new Date(pv.dt))!==d?`<p class="lpday d">${md(d)}</p>`:"";}
     return pv&&pv.dt?`<p class="lpday">이름 · Wafer ID 결과</p>`:"";};
+  const goWid=(id,L)=>h(()=>setState({lotPick:{k:"lot",v:L.lot},lotHw:id,lotWid:null,lotAl:false,lotOv:false}));   /* Wafer 로 찾은 줄 → 그 LOT + 그 Wafer 강조 */
   const pickBtn=o=>{if(o.k==="noid"){const b=o.b;return `<div class="rowbtn lotpick lpnoid" data-key="lp:${esc("noid:"+o.v)}"><span class="lp1"><b class="mono">${esc(b.name||"(이름 없음)")}</b>${b.proc?`<small class="muted">@${esc(b.proc)}</small>`:""}<span class="pill" title="이 Report 의 Wafer ID 가 슬롯 번호 · 숫자뿐 · 6자 미만이라 다른 스캔과 묶지 않았습니다">Wafer ID 없음 — 묶지 않음</span></span><span class="muted">${b.n} wafer${b.e?` · <b class="bad">Error ${b.e}</b>`:""} · ${esc(b.dev)} · ${fmtT(b.t)}</span></div>`;}
-    const L=o.L,on=pick&&pick.k===o.k&&pick.v===o.v;const at=`type="button" class="rowbtn lotpick${on?" on":""}" data-key="lp:${esc(o.k+":"+o.v)}" data-h="${h(()=>setState({lotPick:{k:o.k,v:o.v},lotWid:null,lotAl:false,lotOv:false}))}"`;
-    if(!L){const cs=[...new Set((X.byW.get(o.v)||[]).map(a=>a.cl))];return `<button ${at}><span class="lp1"><b class="mono">Wafer ${esc(o.v)}</b></span><span class="muted">${cs.length?"LOT "+esc(cs.slice(0,2).map(c=>c.title||"(이름 없음)").join(", "))+(cs.length>2?` 외 ${cs.length-2}`:""):""}</span></button>`;}
-    const dv=[...L.devs],e=errN(L),t0=Math.min(...L.atts.map(a=>a.t));
+    /* 12/16: Wafer 줄은 'Wafer ID → LOT 이름 · 마지막 스캔 장비 · 시각' — 누르면 그 Wafer 가 마지막으로 든 LOT 이 열리고 그 Wafer 를 강조(lotHw). Wafer 한 장만 보기는 머리 줄 단추로 */
+    if(o.k==="wid"){const W=X.byW.get(o.v)||[],a=lotLastOf(W);if(!a)return "";const nL=new Set(W.map(x=>x.cl)).size,on=pick&&pick.k==="lot"&&pick.v===a.cl.lot&&state.lotHw===o.v;
+      return `<button type="button" class="rowbtn lotpick${on?" on":""}" data-key="lp:${esc("wid:"+o.v)}" data-h="${goWid(o.v,a.cl)}"><span class="lp1"><b class="mono">Wafer ${esc(o.v)}</b></span><span class="lp2"><span class="lpa">→</span><span class="lpk">LOT</span><b class="mono">${esc(lotLabel(a.cl)||"(이름 없음)")}</b>${nL>1?`<span class="muted">외 ${nL-1}</span>`:""}<span class="lpa">·</span>${lotStgB(a.stg)}<b>${esc(a.dev)}</b><span class="num">${fmtT(a.t)}</span></span></button>`;}
+    const L=o.L,on=pick&&pick.k===o.k&&pick.v===o.v;const at=`type="button" class="rowbtn lotpick${on?" on":""}" data-key="lp:${esc(o.k+":"+o.v)}" data-h="${h(()=>setState({lotPick:{k:o.k,v:o.v},lotHw:null,lotWid:null,lotAl:false,lotOv:false}))}"`;
+    const la=lotLastA(L),eW=lotErrW(X,L),t0=L.atts.length?L.atts[0].t:L.last;
     const mq=QN&&!lotHit([lotToks(L.title)],QN)?[...L.names.keys()].find(n=>lotHit([lotToks(n)],QN)):null;   /* 별칭으로 맞았을 때(기호 무시 — lotSearch 와 같은 비교) */
-    return `<button ${at}><span class="lp1"><b class="mono">${esc(lotLabel(L)||"(이름 없음)")}</b>${(dupT.get(lotLabel(L))||0)>1?`<small class="muted">${fmtD(t0)}~</small>`:""}${L.over.size?`<span class="pill warn" title="같은 Wafer 를 스캔한 다른 LOT 이 있습니다(합치면 25 wafer 를 넘어 따로 묶음)">다른 LOT 과 겹침</span>`:""}${e?`<b class="bad e" title="이 LOT 에서 Error 가 난 스캔 ${e}번">Error ${e}번</b>`:""}</span><span class="muted">${L.ids.size} wafer · ${esc(devPath(dv))} · ${fmtD(t0)}${fmtD(t0)!==fmtD(L.last)?" ~ "+fmtD(L.last):""}</span>${mq?`<span class="lp3">일치: ${hiQ(mq)}</span>`:""}</button>`;};
+    /* 12/16: 1줄 = 이름 · 겹침 · Error n wafer(서로 다른 wafer, Test 제외) / 2줄 = 마지막 스캔(단계 · 장비 · 시각) · n wafer, 끝에 장비 수 · 첫 스캔 날짜(마지막과 다를 때) — 옛 장비 사슬 'AOI-23 → 22 → …' 대신 */
+    const tl2=[L.devs.size>1?`장비 ${L.devs.size}대`:"",la&&fmtD(t0)!==fmtD(la.t)?`<span title="첫 스캔">${fmtD(t0)}~</span>`:""].filter(Boolean).join(" · ");
+    return `<button ${at}><span class="lp1"><b class="mono">${esc(lotLabel(L)||"(이름 없음)")}</b>${(dupT.get(lotLabel(L))||0)>1?`<small class="muted">${fmtD(t0)}~</small>`:""}${L.over.size?`<span class="pill warn" title="같은 Wafer 를 스캔한 다른 LOT 이 있습니다(합치면 25 wafer 를 넘어 따로 묶음)">다른 LOT 과 겹침</span>`:""}${lotErrB(eW,`이 LOT 의 스캔에서 Error 가 난 wafer ${eW}개(서로 다른 wafer · Test 스캔 제외)`)}</span>${la?`<span class="lp2"><span class="lpk">마지막 스캔:</span>${lotStgB(la.stg)}<b>${esc(la.dev)}</b><span class="num">· ${fmtT(la.t)} · ${L.ids.size} wafer</span>${tl2?`<span class="lpt">${tl2}</span>`:""}</span>`:""}${mq?`<span class="lp3">일치: ${hiQ(mq)}</span>`:""}</button>`;};
+  /* 여러 개 찾기 줄: 넣은 것 → LOT 이름 / 마지막 스캔(단계 · 장비 · 시각). 못 찾은 낱말도 줄을 남긴다. 누르면 그 LOT(Wafer 면 그 Wafer 강조) */
+  const multiRow=o=>{if(!o.k)return `<div class="rowbtn lotpick lpnoid lpmiss" data-key="lpm:${esc(o.q)}"><span class="lp1"><b class="mono">${esc(o.q)}</b><span class="bad">못 찾음</span></span></div>`;
+    const on=pick&&pick.k==="lot"&&pick.v===o.L.lot&&(o.k==="wid"?state.lotHw===o.v:!state.lotHw),a=o.a,eW=lotErrW(X,o.L);
+    const go=o.k==="wid"?goWid(o.v,o.L):h(()=>setState({lotPick:{k:"lot",v:o.L.lot},lotHw:null,lotWid:null,lotAl:false,lotOv:false}));
+    return `<button type="button" class="rowbtn lotpick${on?" on":""}" data-key="lpm:${esc(o.q)}" data-h="${go}" title="${esc(o.how+" 로 찾음"+(o.more?` · 같은 ${o.k==="wid"?"Wafer 가 든":"이름의"} 다른 LOT ${o.more}개(최근 것을 엽니다)`:""))}"><span class="lp1"><b class="mono">${esc(o.q)}</b><span class="lpa">→</span><span class="mono lpln">${esc(lotLabel(o.L)||"(이름 없음)")}</span>${o.more?`<span class="muted">외 ${o.more}</span>`:""}${lotErrB(eW,`이 LOT 의 스캔에서 Error 가 난 wafer ${eW}개(서로 다른 wafer · Test 스캔 제외)`)}</span>${a?`<span class="lp2"><span class="lpk">마지막 스캔:</span>${lotStgB(a.stg)}<b>${esc(a.dev)}</b><span class="num">· ${fmtT(a.t)}</span></span>`:""}</button>`;};
   const rng=X.list.length?`${fmtD(X.list[0].t)} ~ ${fmtD(X.list[X.list.length-1].t)}`:"";
-  const none=Q?`<div class="lotnone"><b>'${esc(state.lotQ.trim())}'</b> 와 맞는 LOT · Wafer 가 없습니다.<br>찾을 수 있는 것: LOT 이름 · Wafer ID(4글자 이상) · 장비${rng?`<br>이 파일의 기록 ${rng} · LOT ${X.byLot.size}개`:""}${mk!=="all"?`<br><button class="btn" data-h="${h(()=>setState({lotMk:"all"}))}">전체에서 찾기</button>`:""}</div>`
+  const none=Q?`<div class="lotnone"><b>'${esc(state.lotQ.trim())}'</b> 와 맞는 LOT · Wafer 가 없습니다.<br>찾을 수 있는 것: LOT 이름 · Wafer ID(4글자 이상) · 장비 · 여러 Wafer ID · LOT(띄어 쓰거나 줄마다 붙여넣기)${rng?`<br>이 파일의 기록 ${rng} · LOT ${X.byLot.size}개`:""}${mk!=="all"?`<br><button class="btn" data-h="${h(()=>setState({lotMk:"all"}))}">전체에서 찾기</button>`:""}</div>`
     :`<div class="lotnone">이 종류로 스캔한 LOT 이 없습니다.${mk!=="all"?`<br><button class="btn" data-h="${h(()=>setState({lotMk:"all"}))}">전체 보기</button>`:""}</div>`;
   const left=`<div class="panel lotlist"><div style="padding:10px 12px;border-bottom:1px solid #EDF1F5"><input class="inp" type="search" data-in="lotQ" data-fk="lot:q" placeholder="LOT ID · 장비 · Wafer ID (일부만 넣어도)" value="${esc(state.lotQ||"")}" style="width:100%"></div>
     <div style="padding:8px 12px 0">${segHtml(S.segGroup([{k:"all",label:"전체"},{k:"cam",label:"Camtek"},{k:"kla",label:"KLA"}],mk,k=>setState({lotMk:k})))}</div>
-    <p class="muted noroll" style="font-size:11.5px;margin:8px 12px 4px">${Q?`검색 결과 ${list.length}개${list.length>40?" · 40개 표시":""}${wTot>12?` · Wafer ${wTot}개 중 12개 표시`:""}`:`최근 스캔한 LOT ${list.length}개`}</p><div class="lotscroll">${shown.map((o,i)=>lpHead(o,i)+pickBtn(o)).join("")||none}</div></div>`;
+    <p class="muted noroll" style="font-size:11.5px;margin:8px 12px 4px">${MR?`여러 개 찾기 ${MR.length}개 · 찾음 ${list.length}${MR.length-list.length?` · <b class="bad">못 찾음 ${MR.length-list.length}</b>`:""}`:Q?`검색 결과 ${list.length}개${list.length>40?" · 40개 표시":""}${wTot>12?` · Wafer ${wTot}개 중 12개 표시`:""}`:`최근 스캔한 LOT ${list.length}개`}</p><div class="lotscroll">${MR?MR.map(multiRow).join(""):shown.map((o,i)=>lpHead(o,i)+pickBtn(o)).join("")||none}</div></div>`;
   const EX="TB500.INT311";   /* 11/25(LOTE-09, 현택): 빈 화면의 LOT ID 예시 */
   let right=`<div class="panel lotempty" data-key="lotempty"><h3>이 LOT · Wafer 를 어느 장비에서 스캔했나요?</h3><ul><li>왼쪽에 LOT ID · 장비 · Wafer ID 를 넣고(일부만 넣어도) 고르면</li><li>그 LOT 의 모든 스캔을 시간 순으로 — 장비 · Job · 레시피 · PASS/Error · Defect</li><li>Wafer 마다 어느 스캔에서 무엇이 나왔는지 격자로 보여 줍니다</li></ul><p>예: <button type="button" class="link mono" data-h="${h(()=>setState({lotQ:EX}))}">${EX}</button>${rng?` · 이 파일의 기록 ${rng} · LOT ${X.byLot.size}개`:""}</p></div>`;
   /* 오른쪽(표 · 지도 · 격자)은 고른 Lot 과 lot* 상태(검색어 · 종류 필터 빼고)가 같으면 지난 결과를 다시 쓴다(11/25 — 검색어를 칠 때마다 큰 Lot 격자를 다시 만들었다).
@@ -3184,7 +3258,9 @@ function lotHtml(){
   if(showR&&!hit){const F=lotFamily(pick);const A=F.atts,M=A.filter(a=>!a.x);
     if(!M.length)right=`<div class="panel" style="padding:24px">이 ${pick.k==="lot"?"LOT":"Wafer"} 에는 따라갈 Wafer ID 가 없습니다(슬롯 번호 같은 짧은 ID 뿐).</div>`;
     else{const tot={f:0,b:0,scan:0,fN:0},SM=F.sum;for(const a of M){tot.f+=a.f;tot.fN+=a.fN;tot.b+=a.bmin||0;tot.scan+=a.scan;}   /* 재스캔 · Error 는 lotFamily 의 sum(서로 다른 wafer 수 · 건수 · 스캔 수) */
-      const wm=pick.k==="wid",wid=wm?F.ids[0]:null;   /* 11/25(LOTA-05 · LOTE-11): Wafer 한 장을 고르면 PASS 칸 대신 결과 글자 · 슬롯, 머리는 그 Wafer 가 든 LOT */
+      const wm=pick.k==="wid",wid=wm?F.ids[0]:null;
+      const hw=!wm&&state.lotHw&&F.ids.includes(state.lotHw)?state.lotHw:null;   /* 12/16: Wafer ID 로 찾아 연 LOT — 그 Wafer 를 표 · 격자 · Slot 지도에서 강조, 머리 아래 한 줄 */
+      const hwC=a=>{const x=a.w.get(hw);return a.test?TEST:x.pass?(x.tag==="re"||x.tag==="ren"?DUP:RUN):x.c?ERR:"#C9D2DC";};   /* 11/25(LOTA-05 · LOTE-11): Wafer 한 장을 고르면 PASS 칸 대신 결과 글자 · 슬롯, 머리는 그 Wafer 가 든 LOT */
       const devs=new Set(M.map(a=>a.dev)),nX=A.length-M.length,al=wm?[...F.names]:[...F.names].filter(n=>n!==(F.L?F.L.title:""));
       const nF=M.filter(a=>a.fN).length;
       const cards=[{k:"스캔",v:M.length+"번",s:`장비 ${devs.size}대`},{k:"재스캔",v:SM.reW+" wafer",s:SM.reN?`스캔 ${SM.reA}번에서 ${SM.reN}건`:"앞이 PASS 였던 같은 스캔"},{k:"Error",v:SM.eW+" wafer",s:SM.eN?`스캔 ${SM.eA}번에서 ${SM.eN}건`:"없음"},
@@ -3198,7 +3274,7 @@ function lotHtml(){
       const qm=qmQ?a=>lotNorm(a.name).includes(qmQ):()=>false;   /* 11/25(LOTA-02): 검색어로 고른 Lot 이면 이름이 맞는 줄을 옅은 노랑으로 */
       const resCell=a=>{const x=a.w.get(wid);if(!x)return `<span>—</span>`;const n=String(x.r.slot_no||"").trim();const st=String(x.r.status||"").replace(/\.\s*$/,"");
         return `<span class="nw" title="${esc(String(x.r.status||""))}"><b class="rs ${x.pass?"ok":x.c?"bad":"sk"}">${x.pass?"PASS":esc(x.c||st.slice(0,24)||"—")}</b>${/^\d+$/.test(n)?` <small class="muted">#${esc(n)}</small>`:""}</span>`;};
-      const row=(a,i)=>{const pv=i?A[i-1]:null;return `<div class="lotatt${a.x?" xo":""}${qm(a)?" qm":""}${LF&&LF.k===a.k?" from":""}" data-key="la:${esc(a.k)}"><span class="ix num">${i+1}</span><span class="num">${fmtT(a.t)}</span><b class="${pv&&pv.dev===a.dev?"same":""}">${esc(a.dev)}</b><span class="mono lnm" title="${esc(a.lot+(a.rep?"\nReport: "+a.rep:""))}"><span class="lnt">${esc(a.name||"(LOT 없음)")}${a.proc?` <small class="muted">@${esc(a.proc)}</small>`:""}${LF&&LF.k===a.k?` <span class="pill okfrom">여기서 옴</span>`:""}</span>${lotOnly&&a.x?" "+XPILL:""}</span>${anyE?`<span class="ljc"><span class="mono muted lj1" title="${esc(a.job)}">${esc((isKla(a.dev)&&klaJobAlias(a.job))||a.job)}</span><span class="lj2"${a.e?` title="${esc(lotCauseCounts(a).map(([c,n])=>c+" "+n).join(" · "))}"`:""}>${a.e?lotCauseHtml(a):""}</span></span>`:`<span class="mono muted" title="${esc(a.job)}">${esc((isKla(a.dev)&&klaJobAlias(a.job))||a.job)}</span>`}<span class="mono" title="${esc([...a.rcp].join(" · "))}">${esc([...a.rcp].join(" · ")||"—")}</span>
+      const row=(a,i)=>{const pv=i?A[i-1]:null,hr=!!(hw&&a.w.has(hw));return `<div class="lotatt${a.x?" xo":""}${qm(a)?" qm":""}${LF&&LF.k===a.k?" from":""}${hr?" hw":""}" data-key="la:${esc(a.k)}"><span class="ix num">${hr?`<i class="lhd" style="background:${hwC(a)}" title="${esc(hw+" 이 이 스캔에 있음 · "+(a.w.get(hw).pass?"PASS":a.w.get(hw).c||String(a.w.get(hw).r.status||"").slice(0,30)))}"></i>`:""}${i+1}</span><span class="num">${fmtT(a.t)}</span><b class="${pv&&pv.dev===a.dev?"same":""}">${esc(a.dev)}</b><span class="mono lnm" title="${esc(a.lot+(a.rep?"\nReport: "+a.rep:""))}"><span class="lnt">${esc(a.name||"(LOT 없음)")}${a.proc?` <small class="muted">@${esc(a.proc)}</small>`:""}${LF&&LF.k===a.k?` <span class="pill okfrom">여기서 옴</span>`:""}</span>${lotOnly&&a.x?" "+XPILL:""}</span>${anyE?`<span class="ljc"><span class="mono muted lj1" title="${esc(a.job)}">${esc((isKla(a.dev)&&klaJobAlias(a.job))||a.job)}</span><span class="lj2"${a.e?` title="${esc(lotCauseCounts(a).map(([c,n])=>c+" "+n).join(" · "))}"`:""}>${a.e?lotCauseHtml(a):""}</span></span>`:`<span class="mono muted" title="${esc(a.job)}">${esc((isKla(a.dev)&&klaJobAlias(a.job))||a.job)}</span>`}<span class="mono" title="${esc([...a.rcp].join(" · "))}">${esc([...a.rcp].join(" · ")||"—")}</span>
         ${wm?resCell(a):`<span class="num r">${a.p}<small class="muted">/${a.n}</small>${a.e?` <b class="bad" title="Error ${a.e} wafer">E${a.e}</b>`:""}${a.dup?` <small class="muted" title="같은 Report 에 같은 Wafer ID 가 두 줄 이상 — 결과를 모두 셉니다">같은 ID 중복 ${a.dup}</small>`:""}${a.noId?` <small class="${a.noIdE?"bad":"muted"}" title="Wafer ID 를 읽지 못해(슬롯 번호 · 숫자뿐 · 6자 미만) 묶지 않은 행">ID 없음 ${a.noId}${a.noIdE?`(Error ${a.noIdE})`:""}</small>`:""}</span>`}${anyF?`<span class="num r">${a.fN?a.f.toLocaleString():"—"}</span>`:""}${lotOnly?"":`<span class="num r">${a.bmin!=null?hm(a.bmin):"—"}</span><span class="nw tg" title="${esc(a.x?"다른 LOT":a.dom==="first"||a.dom==="job"?"":LOT_TAGS[a.dom][0]+(a.mixed?` 외 ${a.mixed}`:""))}">${a.x?XPILL:attTag(a)}</span>`}
         ${lotOnly?"":`<span>${a.rep&&reportUrl({device:a.dev,report:a.rep})?`<button class="link" data-h="${h(()=>openReport({device:a.dev,report:a.rep}))}">Report</button>`:""}</span>`}</div>`;};
       /* 공정 묶음(11/24, 시안 2 '구간 머리줄'): Job 이름의 RDL·PI 단계(KLA 별칭 포함)가 같은 검사가 이어지면 한 묶음 — 머리줄(단계 · 검사 n번 · 재스캔 n)과 왼쪽 색 띠. 중간에 다른 단계가 끼면 따로 묶고 단계 없는 Job 은 묶지 않는다 */
@@ -3231,8 +3307,8 @@ function lotHtml(){
       _lotTip=s=>{const j=s.indexOf("|"),i=+s.slice(0,j),a=A[i],id=s.slice(j+1);if(!a)return "";const x=a.w.get(id);if(!x)return `${id} · 스캔 ${i+1} · 스캔 안 함`;const okL=okLv(code(a,id),x);
         const tip=`${id}${lotIdOk(x.r.wafer_id)!==id?" (판독 "+x.r.wafer_id+")":""}${sno(x)!=null?" · Slot #"+sno(x):""} · 스캔 ${i+1} · ${a.dev} · ${a.lot} · ${fmtT(a.t)} · ${x.pass?"PASS":x.c?x.c:String(x.r.status||"").slice(0,40)}${x.f!=null?" · Defect "+x.f:""}${x.min!=null?" · "+hm(x.min):""}${tagLine(a,id,x)}${a.x?" · 다른 LOT":""}${x.dups?` · 같은 Report 에 ${x.dups.length+1}줄: ${[...x.dups,x].map(y=>y.pass?"PASS":y.c||String(y.r.status||"").slice(0,20)).join(" / ")}`:""}`;
         return tip+(okL===1?" · 오버킬":okL===2?" · 심한 오버킬":okL===3?" · 심한 오버킬(Max — Defect 상한 초과)":"");};
-      const cell=(a,id,num)=>{const c=code(a,id),i=aIx.get(a),lt=`data-lt="${i}|${esc(id)}"`;if(c==="-")return `<i class="lc no${sbC(i)}" ${lt}></i>`;const x=a.w.get(id);const okL=okLv(c,x);
-        return `<i class="lc c${c}${sbC(i)}${a.x?" xc":""}${okL?" okc ok"+okL:""}" style="background-color:${okL===1?OK_OV:okL>=2?OK_SEV:COL[c]}" ${lt}>${num&&okL===3?"Max":num&&x.pass&&x.f!=null?(x.f<1000?x.f:x.f<10000?(x.f/1000).toFixed(1)+"k":Math.round(x.f/1000)+"k"):x.c&&num?"E":""}</i>`;};
+      const cell=(a,id,num)=>{const c=code(a,id),i=aIx.get(a),lt=`data-lt="${i}|${esc(id)}"`;if(c==="-")return `<i class="lc no${sbC(i)}${id===hw?" hw":""}" ${lt}></i>`;const x=a.w.get(id);const okL=okLv(c,x);
+        return `<i class="lc c${c}${sbC(i)}${a.x?" xc":""}${okL?" okc ok"+okL:""}${id===hw?" hw":""}" style="background-color:${okL===1?OK_OV:okL>=2?OK_SEV:COL[c]}" ${lt}>${num&&okL===3?"Max":num&&x.pass&&x.f!=null?(x.f<1000?x.f:x.f<10000?(x.f/1000).toFixed(1)+"k":Math.round(x.f/1000)+"k"):x.c&&num?"E":""}</i>`;};
       /* 11/25(LOTC-03): 장비 띠는 2칸 이상이면 전체 이름, 1칸만 줄인 이름 — 밑줄 대신 번갈아 두 회색 바탕으로 장비가 바뀌는 자리를 보인다 */
       const dshort=d=>String(d).replace(/^4F-AOI-0?/,"4F-").replace(/^AOI-/,"");const runs=[];AC.forEach((a,i)=>{const r=runs[runs.length-1];if(r&&r.d===a.dev&&!(hasStg&&sbCol.has(i)))r.n++;else runs.push({d:a.dev,n:1,i});});
       /* 11/25(LOTC-02): 격자 머리 맨 위에 공정 줄(표의 RDL · PI 묶음과 같은 색) */
@@ -3249,14 +3325,14 @@ function lotHtml(){
         return `<div class="lotwd" data-key="lotwid"><div class="wh1"><b class="mono">${esc(id)}</b><span class="muted">이 Wafer 의 스캔 ${W.length}번</span><button type="button" class="wx" data-h="${h(()=>setState({lotWid:null}))}" aria-label="Wafer 이력 닫기">닫기 ✕</button></div>
           <div class="lotatt sm head"><span>시작</span><span>장비 · 슬롯</span><span>LOT 이름</span><span>레시피</span><span>결과</span><span class="r">Defect</span>${lotOnly?"":'<span class="r">스캔 시간</span><span>구분</span>'}</div>
           ${W.map(a=>{const x=a.w.get(id);return `<div class="lotatt sm${a.x?" xo":""}"><span class="num">${fmtT(a.t)}</span><b>${esc(a.dev)}${x.r.slot_no?` <small class="muted">#${esc(x.r.slot_no)}</small>`:""}</b><span class="mono" title="${esc(a.lot)}">${esc(a.name)}${a.proc?" @"+esc(a.proc):""}</span><span class="mono">${esc(x.r.recipe||"—")}</span><span title="${esc(String(x.r.status||""))}">${x.pass?"PASS":esc(x.c||String(x.r.status||"").slice(0,30))}</span><span class="num r">${x.f!=null?x.f.toLocaleString():"—"}</span>${lotOnly?"":`<span class="num r"${x.min!=null?"":` title="이 Wafer 의 스캔 시각(INI)이 없습니다"`}>${x.min!=null?hm(x.min):"—"}</span><span>${a.x?"다른 LOT":x.tag==="first"||x.tag==="job"?"":esc(LOT_TAGS[x.tag][0])}</span>`}</div>`;}).join("")}</div>`;};
-      const idRow=id=>`<button type="button" class="lw mono${state.lotWid===id?" on":""}" data-wid="${esc(id)}" data-h="${h(()=>setState({lotWid:state.lotWid===id?null:id}))}">${slotLab(id)}${esc(id)}</button>${AC.map(a=>cell(a,id,true)).join("")}${state.lotWid===id?wdHtml(id):""}`;
+      const idRow=id=>`<button type="button" class="lw mono${state.lotWid===id?" on":""}${id===hw?" hw":""}" data-wid="${esc(id)}" data-h="${h(()=>setState({lotWid:state.lotWid===id?null:id}))}">${slotLab(id)}${esc(id)}</button>${AC.map(a=>cell(a,id,true)).join("")}${state.lotWid===id?wdHtml(id):""}`;
       const body=idsBySlot.map(idRow).join("");
       let slots;
       if(!sBase)slots=`<div class="panel" style="padding:12px 16px;margin-bottom:14px" data-key="lotslots"><h3 style="margin:0;font-size:14px">Slot No · Wafer ID <span class="muted" style="font-weight:400;font-size:12px">슬롯 번호가 아직 없습니다 — 수집 창 '기간 다시 읽기' 로 이 기간을 다시 읽으면 채워집니다</span></h3></div>`;
       else{const at=new Map();for(const [id,x] of sBase.a.w){const n=sno(x);if(n!=null)at.set(n,id);}
         const top=Math.max(25,...at.keys()),miss=F.ids.filter(id=>!sBase.a.w.has(id)||slotNow(id)==null);
         const sCell=n=>{const id=at.get(n);if(!id)return `<span class="lsl vac"><b class="num">#${n}</b><span>—</span></span>`;const x=sBase.a.w.get(id),c=sBase.a.test?"T":x.pass?"P":x.c?"E":"S";
-          return `<button type="button" class="lsl${state.lotWid===id?" on":""}" data-wid="${esc(id)}" data-h="${h(()=>setState({lotWid:state.lotWid===id?null:id}))}"><b class="num">#${n}</b><span class="mono">${esc(id)}</span>${c!=="P"?`<i class="lsd" style="background-color:${COL[c]}" title="${esc(CN[c])}"></i>`:""}</button>`;};
+          return `<button type="button" class="lsl${state.lotWid===id?" on":""}${id===hw?" hw":""}" data-wid="${esc(id)}" data-h="${h(()=>setState({lotWid:state.lotWid===id?null:id}))}"><b class="num">#${n}</b><span class="mono">${esc(id)}</span>${c!=="P"?`<i class="lsd" style="background-color:${COL[c]}" title="${esc(CN[c])}"></i>`:""}</button>`;};
         const pickB=o=>`<button type="button" class="lsp${o===sBase?" on":""}" data-h="${h(()=>setState({lotSlotAtt:o.a.k}))}" title="${esc("스캔 "+(o.i+1)+" · "+o.a.dev+" · "+o.a.lot+" · "+fmtT(o.a.t))}">스캔 ${o.i+1} · ${esc(o.a.dev)} · ${o.n} wafer</button>`;
         slots=`<div class="panel" style="padding:12px 16px;margin-bottom:14px" data-key="lotslots"><h3 style="margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">Slot No · Wafer ID <span class="muted" style="font-weight:400;font-size:12px">스캔 ${sBase.i+1} 기준 · ${esc(sBase.a.dev)} · ${fmtT(sBase.a.t)}</span>${sAtts.length>1?`<span class="lsps">${sAtts.slice(0,16).map(pickB).join("")}</span>`:""}</h3>
           <div class="lotslots">${Array.from({length:top},(_,i)=>sCell(i+1)).join("")}</div>${miss.length?`<p class="muted" style="font-size:11.5px;margin:6px 0 0">이 스캔에 없는 ${miss.length} wafer: <span class="mono">${esc(miss.slice(0,8).join(", "))}</span>${miss.length>8?" …":""}</p>`:""}</div>`;}
@@ -3264,13 +3340,18 @@ function lotHtml(){
       const mx=`<div class="lotmx" style="grid-template-columns:170px repeat(${AC.length},34px)">${head}${body}</div>`;
       const alOpen=!!state.lotAl,ovOpen=!!state.lotOv;
       const ovL=F.L?[...F.L.over].map(k=>X.byLot.get(k)).filter(Boolean):[];   /* 11/25(LOT-03): 같은 Wafer 를 스캔한 다른 LOT — 누르면 그 LOT 으로 */
-      const goLot=c=>h(()=>setState({lotPick:{k:"lot",v:c.lot},lotWid:null,lotAl:false,lotOv:false}));
+      const goLot=c=>h(()=>setState({lotPick:{k:"lot",v:c.lot},lotHw:wm?wid:hw,lotWid:null,lotAl:false,lotOv:false}));   /* 12/16: Wafer 한 장 화면에서 LOT 으로 가면 그 Wafer 를 강조한 채로 */
+      /* 12/16: 찾은 Wafer 한 줄 — 'Wafer ID · slot #n · 이 LOT 의 스캔 k번 중 m번(표의 파란 줄)', 격자에서 보기 · 이 Wafer 만 보기(옛 Wafer 화면) · 닫기 */
+      let hwLine="";if(hw){const W=M.filter(a=>a.w.has(hw)),xs=W.map(a=>a.w.get(hw)),sl=[...xs].reverse().map(sno).find(n=>n!=null),lx=xs[xs.length-1],nE=xs.filter(x=>x.c).length;
+        hwLine=`<div class="lothw" data-key="lothw"><span class="lhk">찾은 Wafer</span><b class="mono">${esc(hw)}</b>${sl!=null?`<span>slot <b class="num">#${sl}</b></span>`:""}<span class="muted">이 LOT 의 스캔 ${M.length}번 중 <b>${W.length}번</b>(표의 파란 줄)${nE?` · Error <b class="bad">${nE}</b>번`:""}${lx?` · 마지막 ${lx.pass?"PASS":esc(lx.c||String(lx.r.status||"").slice(0,24)||"—")}`:""}</span>
+          <button type="button" class="alb" data-h="${h(()=>{const n=document.querySelector(".lotmx .lw.hw");if(n&&n.scrollIntoView)n.scrollIntoView({block:"center",behavior:reduced()?"auto":"smooth"});})}">격자에서 보기 ↓</button><button type="button" class="alb" data-h="${h(()=>setState({lotPick:{k:"wid",v:hw},lotHw:null,lotWid:null,lotAl:false,lotOv:false}))}" title="이 Wafer 의 스캔만(결과 · 슬롯)">이 Wafer 만 보기</button><button type="button" class="wx" data-h="${h(()=>setState({lotHw:null}))}" aria-label="찾은 Wafer 강조 끄기">✕</button></div>`;}
       const wLots=wm?[...new Set((X.byW.get(wid)||[]).map(a=>a.cl))]:[];   /* 11/25(LOTA-06): 이 Wafer 가 든 LOT 전체로 한 번에 */
       const nStop=wm?M.filter(a=>{const x=a.w.get(wid);return x&&!x.pass&&!x.c;}).length:0;
       const headTxt=wm?`<b class="mono lt">${esc(wid)}</b><span class="muted">Wafer · 스캔 ${M.length-nStop}번${nStop?` · 중단 ${nStop}번`:""}</span>${wLots.map(c=>`<button type="button" class="alb" data-h="${goLot(c)}" title="이 Wafer 가 든 LOT 의 모든 스캔">LOT ${esc(c.title||"(이름 없음)")} · ${c.ids.size} wafer 전체 보기 →</button>`).join("")}`
         :`<b class="mono lt">${esc(F.L?F.L.title:pick.v)}</b>${LF&&LF.name&&LF.name!==(F.L?F.L.title:pick.v)?`<span class="muted" style="font-size:12px">눌렀던 이름: <span class="mono">${esc(LF.name)}</span></span>`:""}${F.L&&F.L.procs.size?` <small class="muted">@${esc([...F.L.procs].join(", "))}</small>`:""}<span class="muted">${F.ids.length} wafer</span>`;
       right=`<div class="lothead" data-key="lothead">${headTxt}${al.length?`<button type="button" class="alb" data-h="${h(()=>setState({lotAl:!alOpen}))}" title="${esc(al.join(", "))}">${wm?`LOT 이름 ${al.length}개`:`다른 이름 ${al.length}`} ${alOpen?"▴":"▾"}</button>`:""}${nX?`<button type="button" class="alb" data-h="${h(()=>setState({lotOv:!ovOpen}))}" title="같은 Wafer 를 스캔했지만 합치면 25 wafer 를 넘어 다른 LOT 으로 묶인 스캔 ${nX}번 — 표에 흐리게 표시">다른 LOT 과 겹침 ${nX}번 ${ovOpen?"▴":"▾"}</button>`:""}${F.L&&F.L.ocr.length?`<span class="pill warn" title="${esc("한 글자만 다르게 읽힌 Wafer ID 를 같은 Wafer 로 묶었습니다: "+F.L.ocr.map(([o,c])=>o+" → "+c).join(", "))}">ID 판독 차이 ${F.L.ocr.length}</span>`:""}</div>
         ${alOpen&&al.length?`<div class="lotal" data-key="lotal">${al.map(n=>`<span class="pill mono" style="background:#EDF1F5;font-weight:500">${esc(n)}</span>`).join("")}</div>`:""}
+        ${hwLine}${lotFlowHtml(M)}
         ${ovOpen&&ovL.length?`<div class="lotov" data-key="lotov">${ovL.map(c=>`<button type="button" class="lsp" data-h="${goLot(c)}" title="이 LOT 으로 가기">${esc(c.title||"(이름 없음)")} · ${c.ids.size} wafer · 스캔 ${c.atts.length}번 →</button>`).join("")}</div>`:""}
         ${lotOnly?"":`<section class="cards sm lotcards" style="margin-bottom:14px;grid-template-columns:repeat(${cards.length},minmax(0,1fr))">${cards.map(s=>`<div><p class="k">${s.k}</p><p class="v num">${esc(s.v)}</p><p class="s">${esc(s.s)}</p></div>`).join("")}</section>`}
         <div class="panel" style="padding:12px 16px;margin-bottom:14px;--lotcols:${cols};--lotrh:${anyE?38:30}px"><h3 style="margin:0 0 8px;font-size:14px">스캔 순서 <span class="muted" style="font-weight:400;font-size:12px">${M.length}번${nX?` · 다른 LOT ${nX}번(흐림)`:""}</span></h3>
