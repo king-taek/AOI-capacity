@@ -160,6 +160,7 @@ COLLECT_DONE_SEE_LOG = "일부 Report 를 읽지 못했습니다 — 로그에 �
 COLLECT_DONE_CSV_FAILED_FMT = ("CSV 는 저장하지 못했습니다(HTML 결과 화면은 정상 저장됨): {path}\n{error}\n"
                                "Excel 등에서 열려 있으면 닫고 다시 수집하세요. 이전 CSV 는 그대로 남아 있습니다.")
 COLLECT_CACHE_CORRUPT_FMT = ("캐시 파일을 읽을 수 없어 처음부터 다시 수집했습니다. 손상된 원본은 지우지 않고 보존했습니다: {path}")
+COLLECT_SOFT_FAIL_FMT = "막지 않고 넘긴 문제 {n}건(수집 결과는 정상): {where} — 자세히는 app.log"
 COLLECT_CANCELLED_TOAST = "중지했습니다 · 읽은 것은 저장됨"
 COLLECT_CANCELLED_SAVED_FMT = "중지: Report {n}개까지 저장했습니다. 다시 수집하면 남은 것부터 이어서 읽습니다."
 COLLECT_PLAN_RESUME_REBUILD = "▶ 명령줄의 '전체 다시 만들기'(--rebuild-all)가 중간에 멈췄습니다. 같은 명령을 다시 실행하면 이어서 합니다."
@@ -522,6 +523,8 @@ OUTCOME_CSV_HEAD = "CSV 를 저장하지 못함"
 OUTCOME_CSV_DESC = "Excel 등에서 열려 있으면 닫으세요 — 다음 수집 때 다시 씁니다. 결과 화면(HTML)은 정상 저장됐습니다."
 OUTCOME_CACHE_HEAD = "캐시 파일을 읽을 수 없어 처음부터 다시 수집함"
 OUTCOME_CACHE_DESC_FMT = "손상된 원본은 지우지 않고 보존했습니다: {path}"
+OUTCOME_SOFT_FAIL_HEAD_FMT = "막지 않고 넘긴 문제 {n}건"
+OUTCOME_SOFT_FAIL_DESC = "수집 결과는 정상입니다. 무엇이었는지는 로그(app.log)에 있습니다 — 실패 로그를 모으면 같이 담깁니다."
 OUTCOME_UNREACHABLE_HEAD_FMT = "접근 못 한 장비 {n}대 · {names}"
 OUTCOME_PARTIAL_HEAD_FMT = "일부 Report 를 못 읽음 {n}대 · {names}"
 OUTCOME_PARTIAL_DESC_FMT = "Report {reports}개 — 수집 끝에 한 번 더 읽어도 안 됐습니다. 다음 수집 때 다시 읽습니다."

@@ -44,7 +44,7 @@ Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInf
 Lot 이름에 `TEST` 가 있는 배치는 전부 Test 로 보고 분모에는 들어가고 분자에서만 뺍니다(그 안의 Error 도 세지 않습니다). 같은 자재(Job 병합 키 · Lot · Wafer ID)를 **앞선 시도가 Pass 였는데** 다시 스캔한 것은 장비와 무관하게 **Rescan** 이고, 앞선 시도가 Error·Skipped·중단이었으면 정상 Scan 입니다. Rescan 도 가동시간에 들어갑니다.
 Error 는 **Lot 단위**로 셉니다(같은 Lot 의 같은 유형은 1건). INI 가 없는 Error 는 그 배치의 빈 시간을 Error 시간으로 받습니다. Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백이 'Error 후 대기' 이고(배치 안에서 Error 뒤 스캔이 이어지면 그 사이는 스캔), 그날 마지막 것은 관측 종료(로드한 데이터의 마지막 시각)까지만 셉니다. 자정을 넘는 배치는 시간만 두 날로 나뉩니다.
 Lot 이름은 Report 파일명에서 뽑아 정리해 보여 주고(`Setup1_FKC-PIDS5` → `FKC`), Job 은 통계에서만 이름 변형(`_Copy` · `LIVE` · 장비별 복사본 · 날짜 접미)을 묶고 표기는 원문 그대로 둡니다.
-화면 규칙의 정본은 `CLAUDE.md` 의 '레이아웃' 절입니다. 디자인 세션의 스크립트(`docs/design/dashboard-redesign/scripts/make_aoi_data.js`)는 Job 병합·Lot 이름 규칙의 출처이자
+화면 규칙의 정본은 `docs/rules/` 의 화면 파일(`화면_모델.md` · `화면_시작_용어_연출.md` · `화면_탭.md`, 지도는 `CLAUDE.md`)입니다. 디자인 세션의 스크립트(`docs/design/dashboard-redesign/scripts/make_aoi_data.js`)는 Job 병합·Lot 이름 규칙의 출처이자
 legacy 프로필 동일성의 근거일 뿐이며, 제품과 다른 곳(장비-일 50% 추정 없음 · 대기 상한 없음 · 오늘 분모 등)은 `docs/design/dashboard-redesign/STATUS.md` 에 있습니다.
 
 ## 설치 (사용자)
