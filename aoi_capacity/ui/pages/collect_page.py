@@ -411,6 +411,7 @@ class CollectPage(QWidget):
     collect_requested = pyqtSignal(bool, bool, bool)   # full, backfill, recover
     stop_requested = pyqtSignal()
     devices_requested = pyqtSignal()                   # 결과 알림의 '장비 목록' — 접근 못 한 장비를 고치러 간다
+    problems_changed = pyqtSignal(list)                # 12/16: 상태 요약의 접근 못 한 장비 이름 — 위 바 '문제 n대' 배지가 같은 수를 쓴다
     error = pyqtSignal(str, str)
     publish_done = pyqtSignal(str, object, str)        # 지금 올리기 · 다시 올리기 한 건이 끝남(종류, 결과 | None, 이유) — 설정 줄이 마지막 결과를 적는다
 
@@ -831,6 +832,7 @@ class CollectPage(QWidget):
             w.setVisible(has)
         self._sum_ok.setVisible(has and not bad)
         self._sum_bad.setVisible(has and bool(bad))
+        self.problems_changed.emit(bad if has else [])
 
     def refresh_result(self) -> None:
         """결과 파일 경로·버튼 상태·가진 데이터 기간을 갱신한다(수집 직후·설정 변경 후)."""
