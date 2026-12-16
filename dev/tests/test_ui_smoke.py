@@ -711,3 +711,25 @@ def test_status_summary_says_never_before_any_collect(window, styled_qapp):
     assert cp.ago_text(now - 30, now) == i18n.KO.SUMMARY_JUST_NOW
     assert cp.ago_text(now - 12 * 60, now) == i18n.KO.SUMMARY_MIN_AGO_FMT.format(n=12)
     assert cp.ago_text(now - 3 * 3600, now) == i18n.KO.SUMMARY_HOUR_AGO_FMT.format(n=3)
+
+
+def test_nav_problem_badge_follows_the_status_summary(window, styled_qapp):
+    """12/16 위 바 '장비 목록' 옆 '문제 n대'(개편안 B 발전판): 상태 요약 줄과 같은 수, 누르면 장비 목록, 문제 없으면 숨김."""
+    from aoi_capacity import i18n
+    from aoi_capacity.workers.collector import CollectResult
+
+    nav = window.nav
+    nav.set_current("collect")
+    bad = CollectResult(rows=1, devices=3, reports_read=7,
+                        dev_meta=[{"name": "AOI-1"}, {"name": "AOI-8", "error": "x"}, {"name": "AOI-9", "error": "y"}])
+    window._on_collect_done(window._collect_token, bad)
+    _pump(styled_qapp)
+    assert nav.problem_text() == i18n.KO.NAV_PROBLEM_FMT.format(n=2) and nav._problem.isVisible()
+    assert "AOI-8" in nav._problem.toolTip() and "AOI-9" in nav._problem.toolTip()
+    nav._problem.click()
+    assert nav.current() == "devices"
+    assert nav._problem.isVisible()                        # 장비 목록 탭에서도 그대로 보인다
+    nav.set_current("collect")
+    window._on_collect_done(window._collect_token, CollectResult(rows=1, devices=1, reports_read=1, dev_meta=[{"name": "AOI-1"}]))
+    _pump(styled_qapp)
+    assert nav.problem_text() == "" and nav._problem.isHidden()

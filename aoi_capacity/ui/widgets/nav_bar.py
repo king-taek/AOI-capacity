@@ -67,6 +67,15 @@ class NavBar(QWidget):
             b.clicked.connect(lambda _c=False, k=key: self.set_current(k))
             nav.addWidget(b)
             self._items[key] = b
+            if key == "devices":                           # 12/16 개편안 B 발전판: '장비 목록' 옆 '문제 n대' — 어느 탭에서든 지난 수집의 문제가 보이게
+                self._problem = QPushButton("", self)
+                self._problem.setProperty("role", "navBadge")
+                self._problem.setCursor(Qt.CursorShape.PointingHandCursor)
+                self._problem.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+                self._problem.clicked.connect(lambda _c=False: self.set_current("devices"))
+                self._problem.hide()
+                nav.addSpacing(2)
+                nav.addWidget(self._problem, 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(nav)
         lay.addStretch(1)
         self._update = QPushButton("", self)
@@ -101,6 +110,20 @@ class NavBar(QWidget):
 
     def set_status(self, text: str) -> None:
         self._status.setText(text)
+
+    def set_problems(self, names) -> None:
+        """지난 수집에서 접근 못 한 장비 — 있으면 '장비 목록' 옆에 '문제 n대'(누르면 장비 목록), 없으면 숨긴다."""
+        names = [str(n) for n in (names or [])]
+        b = getattr(self, "_problem", None)
+        if b is None:
+            return
+        b.setText(i18n.KO.NAV_PROBLEM_FMT.format(n=len(names)))
+        b.setToolTip(i18n.KO.NAV_PROBLEM_TIP_FMT.format(names=", ".join(names)) if names else "")
+        b.setVisible(bool(names))
+
+    def problem_text(self) -> str:
+        b = getattr(self, "_problem", None)
+        return "" if b is None or b.isHidden() else b.text()
 
     def set_update(self, text: str) -> None:
         """새 버전 알림 — 빈 글자면 숨긴다. 창을 띄우지 않는 작은 알림이다(누르면 받을지 묻는다)."""
