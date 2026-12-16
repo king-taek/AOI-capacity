@@ -44,6 +44,7 @@ QFrame[role="notice"] QLabel { color: $nav_on; }
 QFrame[role="outcome"] { background: $warn_soft; border: 1px solid $warn; border-radius: 10px; }
 QLabel[role="outcomeTitle"] { font-weight: 700; font-size: 13.5px; color: $warn_ink; }
 QLabel[role="outcomeBody"] { font-size: 13px; color: $ink_2; }
+QFrame[role="actbar"] { background: $surface; border: 1px solid $line; border-radius: 13px; }   /* 12/16 아래 고정 실행 줄 */
 QFrame[role="rule"] { background: $row; max-height: 1px; min-height: 1px; border: none; }
 
 /* 상황별 수집 카드 — 누르면 고른다. 고른 카드는 파란 테두리(HTML 비교 페이지의 .opt 와 같은 표현) */
