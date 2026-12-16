@@ -402,6 +402,8 @@ class LoadingOverlay(QWidget):
             fm = self._phase.fontMetrics()
             self._phase.setText(fm.elidedText(head, Qt.TextElideMode.ElideMiddle, max(160, self._card.width() - 220)))
             self.set_detail(sub)
+        elif message:
+            self.set_detail(message.partition("\n")[0])           # 12/13 L2: 멈추는 중에도 지금 단계(캐시 저장 · 화면 만들기)는 흐린 줄로
         self._total = total if total and total > 0 else 0
         if self._total:
             self._bar.set_fraction(done / total)
@@ -423,10 +425,11 @@ class LoadingOverlay(QWidget):
         self._detail.setText(fm.elidedText(text, Qt.TextElideMode.ElideMiddle, max(120, self._card.width() - 56)))
         self._detail.setVisible(bool(text))
 
-    def set_stopping(self) -> None:
+    def set_stopping(self, note: str = "") -> None:
+        """중지 요청 — 단추를 잠그고 안내를 띄운다. `note` 가 있으면 기본 안내 대신(12/13 L2: 화면 만들기 · 배포 단계)."""
         self._stop.setEnabled(False)
         self._stop.setText(i18n.KO.LOADING_STOPPING)
-        self._phase.setText(i18n.KO.LOADING_STOPPING_NOTE)
+        self._phase.setText(note or i18n.KO.LOADING_STOPPING_NOTE)
         self._left.setText("")
 
     # ── 내부 ──

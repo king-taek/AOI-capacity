@@ -1,8 +1,8 @@
-"""첫 실행 부트스트랩 — lite 배포의 의존성(requirements.txt) 설치 판단·실행.
+"""첫 실행 부트스트랩 — 배포 폴더의 의존성(requirements.txt) 설치 판단·실행.
 
-exe-lite 배포(`scripts/build.py exe-lite`)는 라이브러리를 번들에 넣지 않고 `.deps_installed` 표식도
-남기지 않는다. 표식이 없다는 사실이 곧 '아직 설치 안 됨' 신호이고, `main.py` 가 PyQt6 를 import 하기
-전에 `ensure_deps()` 를 불러 pip 로 채운다.
+배포 폴더(`scripts/build.py portable`)는 라이브러리를 번들에 넣고 `.deps_installed` 표식(요구사항 지문)을 남긴다.
+표식이 없거나 지문이 다르면 '아직 설치 안 됨' 신호이고, `main.py` 가 PyQt6 를 import 하기 전에 `ensure_deps()` 를
+불러 pip 로 채운다(번들 없이 만든 폴더 · 손으로 지운 표식).
 
 - 순수 함수(표식 지문·pip 명령 구성)와 부수효과(`run`)를 분리해 헤드리스 테스트가 가능하다. 테스트는 실제 pip 을 절대 돌리지 않는다.
 - `PY_STANDALONE_URL` 은 **단 하나의 출처**다 — 빌드(`scripts/build.py`)가 여기서 가져간다.

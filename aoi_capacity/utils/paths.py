@@ -2,7 +2,7 @@
 
 - `_project_root()`   앱 소스 루트(개발: 저장소 루트 / 배포: `app/`).
 - `resource_path()`   동봉 리소스(템플릿, 아이콘, 기본 CSV).
-- `install_root()`    exe 배포의 설치 루트(런처가 `AOI_APP_HOME` 로 알려줌). 없으면 None.
+- `install_root()`    배포 폴더의 설치 루트(런처 `run_aoi.bat` 이 `AOI_APP_HOME` 로 알려줌). 없으면 None.
 - `data_root()`       이 PC 사용자의 데이터 폴더. ★ 절대 `app/` 안이 아니다(업데이트가 `app/` 를 통째로 교체)
                       그리고 절대 NAS 가 아니다.
 """
@@ -19,7 +19,7 @@ from .. import APP_ID
 _MADE_DIRS: set = set()
 APP_HOME_ENV = "AOI_APP_HOME"
 DATA_HOME_ENV = "AOI_DATA_HOME"
-EXE_NAME = "AOI_Capacity.exe"
+LAUNCHER_BAT = "run_aoi.bat"           # 설치 루트의 런처(exe 런처는 없다 — 회사 보안이 서명 없는 exe 를 지운다)
 
 
 def _project_root() -> Path:
@@ -57,13 +57,13 @@ def logo_path(name: str = "logo.png") -> Path:
 
 
 def install_root() -> Optional[Path]:
-    """exe 배포의 설치 루트. 런처가 준 환경변수가 1순위, 없으면(백신이 exe 를 막아 bat 로 띄운 경우)
-    `app/` 의 부모에 exe 와 python/ 이 있으면 그 폴더."""
+    """배포 폴더의 설치 루트. 런처 bat 이 준 환경변수가 1순위, 없으면(옛 bat · python 을 직접 띄운 경우)
+    `app/` 의 부모에 `run_aoi.bat` 과 python/ 이 있으면 그 폴더."""
     home = os.environ.get(APP_HOME_ENV)
     if home:
         return Path(home)
     root = _project_root().parent
-    if (root / EXE_NAME).is_file() and (root / "python").is_dir():
+    if (root / LAUNCHER_BAT).is_file() and (root / "python").is_dir():
         return root
     return None
 

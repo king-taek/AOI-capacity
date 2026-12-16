@@ -1,6 +1,6 @@
 @echo off
 REM AOI Capacity headless collect (for Task Scheduler). Uses the same data folder as the GUI (prefs.json / devices.csv).
-REM exe-lite layout: python\python.exe sits next to app\; in a dev checkout the system python is used.
+REM Install-folder layout: python\python.exe sits next to app\; in a dev checkout the system python is used.
 REM Keep this file ASCII only: Korean text breaks on cp949 consoles.
 REM
 REM - PYTHONNOUSERSITE=1 so a user-site package cannot shadow the bundled runtime (same as run_aoi.bat and the launcher).
