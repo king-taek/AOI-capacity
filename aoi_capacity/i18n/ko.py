@@ -229,7 +229,7 @@ SET_UTIL_DEFINITION = ("가동률 = (Scan + Rescan 시간) ÷ 24시간. 수집�
                        "('오늘' 은 수집 시각의 날짜 — 며칠 뒤 열어도 같은 숫자). Test LOT 은 전부 Test 로 분모에만 들어갑니다. "
                        "Rescan 은 같은 자재(Job · LOT · Wafer ID)의 앞선 시도가 Pass 였을 때만이고, Error·Skipped 뒤의 재시도는 Scan 입니다. "
                        "한 장비의 1분은 한 번만 셉니다 — INI 로 확실한 구간을 먼저 놓고, 배치 시작~종료의 남은 빈 시간을 INI 가 없는 Wafer 들이 나눠 갖습니다(팝업에 '배치 시각으로 추정' 표). "
-                       "Error 는 LOT 단위로 세고, Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백을 '에러 후 대기' 로 봅니다.")
+                       "Error 는 LOT 단위로 세고, Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백을 'Error 후 대기' 로 봅니다.")
 
 # ── 행 비고(data_issue) — 캐시의 `issue_codes` 를 출력 때 문장으로(C12 · collect.issue_text). 위치 인자 {0},{1} ──────────
 ISSUE_JOIN = "; "
