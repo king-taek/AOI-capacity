@@ -490,8 +490,8 @@ def run_tool(tool: str, root: str, folder: Path, args, pool, today) -> dict:
     jobs, hot = pick_lots(W.lots, table, args.days, today, args.other_lots)
     if args.max_wafers and len(jobs) > args.max_wafers:
         jobs = jobs[-args.max_wafers:]
-    say(f"      나열 {t_list:.0f}초 — 날짜 폴더 {len(dates)} · 그 밖 {len(others)} · Lot 폴더 {len(W.lots)} · Wafer 폴더 {sum(len(L['wafers']) for L in W.lots)}")
-    say(f"      최근 {args.days}일에 걸친 Lot {len(hot)}개(통째로) + 날짜 아닌 폴더 표본 → Wafer {len(jobs)}개 읽는 중…")
+    say(f"      나열 {t_list:.0f}초 — 날짜 폴더 {len(dates)} · 그 밖 {len(others)} · LOT 폴더 {len(W.lots)} · Wafer 폴더 {sum(len(L['wafers']) for L in W.lots)}")
+    say(f"      최근 {args.days}일에 걸친 LOT {len(hot)}개(통째로) + 날짜 아닌 폴더 표본 → Wafer {len(jobs)}개 읽는 중…")
     recs = list(pool.map(lambda j: survey_wafer(tool, j[0], j[1]), jobs))
     s = summarize(dates, others, W, table, recs, hot)
     tf = folder / tool
@@ -529,18 +529,18 @@ def report_lines(f: dict) -> list[str]:
         return [f"■ {f['tool']} ({f['root']}) — 읽지 못함: {f.get('error')}", ""]
     I, P, dc = f["inventory"], f["parsed"], f["defect_count_agree"]
     return [f"■ {f['tool']} ({f['root']})  전체 {f['seconds']}초 · 그중 나열 {f['listing_seconds']}초(폴더 {I['listing_calls']}번)",
-            f"   날짜 폴더 {I['date_dirs']}개 {' ~ '.join(I['date_range'])} · Lot 폴더 {I['lot_folders_in_date_dirs']} · Wafer 폴더 {I['wafer_dirs_in_date_dirs']}",
+            f"   날짜 폴더 {I['date_dirs']}개 {' ~ '.join(I['date_range'])} · LOT 폴더 {I['lot_folders_in_date_dirs']} · Wafer 폴더 {I['wafer_dirs_in_date_dirs']}",
             f"   날짜 아닌 맨 위 폴더: {', '.join(I['other_top_dirs']) or '없음'}",
-            f"   그 안에서 찾은 Lot 폴더 {I['lot_folders_elsewhere']}개 · Wafer {I['wafer_dirs_elsewhere']}개 (위치: {', '.join(f['elsewhere'][:8]) or '-'})",
-            f"   그중 날짜 폴더에도 같은 Lot 이 있는 것: {len(f['elsewhere_also_in_date_dirs'])}개 {f['elsewhere_also_in_date_dirs'][:4]}",
+            f"   그 안에서 찾은 LOT 폴더 {I['lot_folders_elsewhere']}개 · Wafer {I['wafer_dirs_elsewhere']}개 (위치: {', '.join(f['elsewhere'][:8]) or '-'})",
+            f"   그중 날짜 폴더에도 같은 LOT 이 있는 것: {len(f['elsewhere_also_in_date_dirs'])}개 {f['elsewhere_also_in_date_dirs'][:4]}",
             f"   날짜 폴더 ↔ Wafer 날짜: {f['date_dir_vs_wafer_dates']}",
-            f"   여러 날짜 폴더에 갈린 Lot {f['lots_split_over_date_dirs']}개 {f['lots_split_examples'][:2]}",
-            f"   같은 Wafer 폴더 이름이 두 곳에: {f['same_wafer_dir_in_two_places']} {f['same_wafer_dir_examples'][:2]} · Slot 이 겹친 Lot {f['slot_repeated_in_lot']}",
-            f"   읽은 것: 최근 Lot {P['lots']}개 통째로 · Wafer 폴더 {P['wafer_dirs']} · 결과 파일 {P['with_result']} · 없음 {len(P['no_result'])} · 확장자 {P['result_ext']}",
+            f"   여러 날짜 폴더에 갈린 LOT {f['lots_split_over_date_dirs']}개 {f['lots_split_examples'][:2]}",
+            f"   같은 Wafer 폴더 이름이 두 곳에: {f['same_wafer_dir_in_two_places']} {f['same_wafer_dir_examples'][:2]} · Slot 이 겹친 LOT {f['slot_repeated_in_lot']}",
+            f"   읽은 것: 최근 LOT {P['lots']}개 통째로 · Wafer 폴더 {P['wafer_dirs']} · 결과 파일 {P['with_result']} · 없음 {len(P['no_result'])} · 확장자 {P['result_ext']}",
             f"   FileTimestamp 연도: {f['file_ts_year_digits']} · {f['two_digit_vs_pass']}",
             f"   Wafer 폴더 시각 뒤 몇 분(최소/중앙/최대): {f['minutes_after_wafer_dir_time']}",
-            f"   첫 Wafer 폴더 시각 − ResultTimestamp(분): {f['first_wafer_dir_minus_result_ts_min']} · Lot 당 ResultTimestamp 값 수: {f['result_ts_values_per_lot']}",
-            f"   Lot 안 Wafer 간격 중앙값(분) 최소/중앙/최대: {f['gap_median_per_lot_min']}",
+            f"   첫 Wafer 폴더 시각 − ResultTimestamp(분): {f['first_wafer_dir_minus_result_ts_min']} · LOT 당 ResultTimestamp 값 수: {f['result_ts_values_per_lot']}",
+            f"   LOT 안 Wafer 간격 중앙값(분) 최소/중앙/최대: {f['gap_median_per_lot_min']}",
             f"   Defect: {dc}",
             f"   SetupID {len(f['setup_ids'])}종: " + ", ".join(f"{k}({v})" for k, v in f["setup_ids"][:6]),
             ""]
@@ -563,13 +563,13 @@ def main(argv=None) -> int:
             stream.reconfigure(encoding="utf-8", errors="replace")
         except Exception:  # noqa: BLE001
             pass
-    ap = argparse.ArgumentParser(description="KLA AOI 사전 조사 2판(NAS 읽기 전용) — 전부 나열 · 최근 Lot 통째로 읽기")
-    ap.add_argument("--days", type=int, default=3, help="Wafer 시각이 최근 며칠에 걸친 Lot 을 통째로 읽을지(기본 3, 나열은 늘 전부)")
+    ap = argparse.ArgumentParser(description="KLA AOI 사전 조사 2판(NAS 읽기 전용) — 전부 나열 · 최근 LOT 통째로 읽기")
+    ap.add_argument("--days", type=int, default=3, help="Wafer 시각이 최근 며칠에 걸친 LOT 을 통째로 읽을지(기본 3, 나열은 늘 전부)")
     ap.add_argument("--only", nargs="+", help="고른 장비만 (예: K2 4F-K1)")
     ap.add_argument("--out", default="", help="저장 위치 (기본 바탕화면)")
     ap.add_argument("--workers", type=int, default=8, help="동시에 읽을 개수(기본 8)")
     ap.add_argument("--copy", type=int, default=10, help="장비마다 원본 결과 파일을 몇 개 담을지(기본 10)")
-    ap.add_argument("--other-lots", type=int, default=15, help="날짜 아닌 폴더의 Lot 을 몇 개까지 첫·끝 Wafer 로 읽어 볼지(기본 15)")
+    ap.add_argument("--other-lots", type=int, default=15, help="날짜 아닌 폴더의 LOT 을 몇 개까지 첫·끝 Wafer 로 읽어 볼지(기본 15)")
     ap.add_argument("--max-wafers", type=int, default=5000, help="장비마다 읽을 Wafer 폴더 상한(0 = 무제한)")
     ap.add_argument("--today", default="", help="기준 날짜 YYYY-MM-DD (기본 오늘)")
     ap.add_argument("--list", metavar="ROOT", help="그 폴더 맨 위만 나열하고 끝낸다(경로 찾기용)")
@@ -598,7 +598,7 @@ def main(argv=None) -> int:
             facts.append(f)
             say(f"      {'완료 %s초' % f['seconds'] if f.get('ok') else '건너뜀 — ' + str(f.get('error'))}")
 
-    lines = [f"KLA 사전 조사 2판 · {stamp(time.time())} · 나열 전부 · 최근 {args.days}일 Lot 통째로 읽기", ""]
+    lines = [f"KLA 사전 조사 2판 · {stamp(time.time())} · 나열 전부 · 최근 {args.days}일 LOT 통째로 읽기", ""]
     for f in facts:
         lines += report_lines(f)
     by_setup = defaultdict(dict)
@@ -609,7 +609,7 @@ def main(argv=None) -> int:
     for k in sorted(by_setup, key=lambda k: -sum(by_setup[k].values())):
         lines.append(f"   {k}   " + " · ".join(f"{t}:{v}" for t, v in sorted(by_setup[k].items())))
     lines += ["", "※ NAS 는 읽기만 했습니다(나열·읽기·로컬로 복사). 원본은 아무것도 바꾸지 않았습니다.",
-              "※ 장비 폴더마다 lots_all.tsv(나열한 Lot 폴더 전부) · wafers.tsv(읽은 Wafer) · 그밖의_폴더.txt · 사실.json · samples\\ 가 있습니다."]
+              "※ 장비 폴더마다 lots_all.tsv(나열한 LOT 폴더 전부) · wafers.tsv(읽은 Wafer) · 그밖의_폴더.txt · 사실.json · samples\\ 가 있습니다."]
     (folder / "요약.txt").write_text("\n".join(lines), encoding="utf-8")
     (folder / "요약.json").write_text(json.dumps([{k: v for k, v in f.items() if k != "lot_table"} for f in facts],
                                                  ensure_ascii=False, indent=1, default=str), encoding="utf-8")

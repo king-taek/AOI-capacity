@@ -137,9 +137,12 @@ def parse_result(text: str) -> dict:
 
 
 def _slot_no(rec: dict) -> str:
-    """카세트 슬롯 번호(10/24) — 결과 파일 머리의 `Slot N;`, 없으면 Wafer 폴더 이름 끝(`…_6`). 숫자가 아니면 빈 값."""
-    for v in (rec.get("slot"), rec.get("dir_slot")):
-        v = str(v if v is not None else "").strip()
+    """카세트 슬롯 번호(10/24) — 결과 파일 머리의 `Slot N;`, 없으면 Wafer 폴더 이름 끝(`…_6`). 숫자가 아니면 빈 값.
+    12/16 D125(결정 21 ④): 둘 다 숫자인데 서로 다르면 어느 쪽이 맞는지 모르므로 빈 값."""
+    a, b = (str(v if v is not None else "").strip() for v in (rec.get("slot"), rec.get("dir_slot")))
+    if a.isdigit() and b.isdigit() and int(a) != int(b):
+        return ""
+    for v in (a, b):
         if v.isdigit():
             return str(int(v))
     return ""

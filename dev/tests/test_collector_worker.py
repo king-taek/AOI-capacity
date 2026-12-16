@@ -209,3 +209,16 @@ def test_outcome_items_group_publish_failures_by_reason_and_offer_the_next_step(
     assert pub[0]["desc"] == K.PUBLISH_WHY_UNREACHABLE and "raw" not in pub[0]["head"] + pub[0]["desc"]
     assert r"\\s\lot" in pub[0]["tip"]
     assert [i["action"] for i in items if i is not pub[0]] == ["devices", "log"]
+
+
+def test_outcome_items_show_reports_with_a_future_modification_time():
+    """12/16 D125(결정 19 · CORE-04): 수정시각이 미래인 Report 는 로그 한 줄에 더해 알림 항목으로도 — 장비마다 개수는 툴팁에."""
+    from aoi_capacity import i18n
+    from aoi_capacity.workers.collector import CollectResult
+
+    K = i18n.KO
+    r = CollectResult(rows=1, devices=3, dev_meta=[{"name": "AOI-9", "future": 2}, {"name": "AOI-3", "future": 1}, {"name": "AOI-1", "future": 0}])
+    (item,) = r.outcome_items
+    assert item["head"] == K.OUTCOME_FUTURE_HEAD_FMT.format(n=3, names="AOI-9, AOI-3")
+    assert item["desc"] == K.OUTCOME_FUTURE_DESC and item["action"] == "" and item["tip"] == "AOI-9: 2개\nAOI-3: 1개"
+    assert CollectResult(rows=1, devices=1, dev_meta=[{"name": "AOI-1"}]).outcome_items == []

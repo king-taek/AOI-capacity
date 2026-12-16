@@ -53,7 +53,7 @@ DEVICE_ROOTS = [
 
 #: (지운 수집 창 버튼이 쓰던) 호출 방식 — 이 파일의 호출 방식 판 — `parse_args` · `run(args, log, should_stop, result)`.
 #: 앱이 옛 사본(예: 손으로 넣은 첫 판)을 불러 엉뚱한 오류를 내지 않도록 판을 확인한다. 호출 방식을 바꾸면 둘 다 올린다.
-TOOL_API = 5                       # 3: --wide · 4: --all · 5: --all 이 Job별 최소 · 10장 상한 · 암호화(.enc)
+TOOL_API = 6                       # 3: --wide · 4: --all · 5: --all 이 Job별 최소 · 10장 상한 · 암호화(.enc) · 6: 12/16 D125 암호화 없앰(그냥 zip)
 #: zip 한 장의 크기 — MB(10^6) 로 보든 MiB(2^20) 로 보든 '25MB 이상 · 29.9MB 이하' 가 되게 잡았다.
 PART_MAX = 29_900_000
 PART_MIN = 25 * 1024 * 1024
@@ -101,7 +101,7 @@ LOT_INFLIGHT = 3
 MAX_PARTS = 10                        #: zip 은 최대 10장(사용자 요청). 넘으면 거기서 멈추고 요약에 적는다.
 PER_JOB_MIN = 15                      #: Job(원문)마다 최소 이만큼 Lot — 30일 안에 모자라면 그 Job 만 옛 Lot 으로 채운다(사용자 요청).
 LOOK_BACK_DAYS = 90                   #: Job별 최소를 채우려고 되돌아보는 최대 기간. 30일 밖은 모자란 Job 에만 쓴다.
-#: 암호화(사용자 요청 10/10) — 전송 중 노출·실수 공유를 막는 수준의 대칭 암호(SHA-256 키스트림 + HMAC, 표준 라이브러리). 강한 비밀이 아니다:
+#: 암호화(사용자 요청 10/10, **12/16 D125 로 새 출력에는 쓰지 않음** — 옛 .enc 를 푸는 데만 남김) — 전송 중 노출·실수 공유를 막는 수준의 대칭 암호(SHA-256 키스트림 + HMAC, 표준 라이브러리). 강한 비밀이 아니다:
 #: 키가 저장소에 있어 저장소를 가진 사람은 푼다. 더 세게 막으려면 환경변수 `AOI_LOG_KEY` 에 암호를 두면 그 값으로 바뀐다(그 값을 알아야 푼다).
 #: 해독은 같은 도구 `--decode <파일>.enc`(또는 workers 가 부르는 쪽에서) — XOR 한 번이라 빠르다. zip 크기와 거의 같다(머리말 64바이트).
 ENC_MAGIC = b"AOIXLOG1"
@@ -600,13 +600,13 @@ def collect_lot(idx: int, c: dict, scan_names, pool, packer: Packer, should_stop
     info.update({"lot_id": lot_id, "wafers_in_report": len(c["wafers"]), "why": c.get("why", "")})
     lot_dir, sd, jv = lot_dir_of(c, scan_names)
     if lot_dir is None:
-        info["skip"] = "Lot 폴더 없음"
+        info["skip"] = "LOT 폴더 없음"
         return info
     info.update({"scan_dir": sd, "job_folder": jv, "lot_dir": str(lot_dir)})
     try:
         wafers = sorted((e for e in os.scandir(lot_dir) if e.is_dir()), key=lambda e: e.name)[:MAX_WAFERS_PER_LOT]
     except OSError as ex:
-        info["skip"] = f"Lot 폴더 나열 실패: {ex}"
+        info["skip"] = f"LOT 폴더 나열 실패: {ex}"
         return info
     if not wafers:
         info["skip"] = "Wafer 폴더 없음"
@@ -621,7 +621,7 @@ def collect_lot(idx: int, c: dict, scan_names, pool, packer: Packer, should_stop
         results = list(pool.map(lambda e: walk_wafer(Path(e.path), should_stop), wafers))
         rests = [None] * len(wafers)
     if should_stop and should_stop():
-        info["skip"] = "멈춤 요청(이 Lot 은 담지 않음)"
+        info["skip"] = "멈춤 요청(이 LOT 은 담지 않음)"
         return info
 
     try:
@@ -716,18 +716,18 @@ def read_lot_all(c: dict, scan_names, wpool, should_stop=None) -> dict:
     """30일 전체 — 한 Lot 을 읽기만 한다(스레드에서). 담기는 메인 스레드의 pack_lot_all 이 한다."""
     lot_dir, sd, jv = lot_dir_of(c, scan_names)
     if lot_dir is None:
-        return {"skip": "Lot 폴더 없음"}
+        return {"skip": "LOT 폴더 없음"}
     try:
         wafers = sorted((e for e in os.scandir(lot_dir) if e.is_dir()), key=lambda e: e.name)[:200]
     except OSError as ex:
-        return {"skip": f"Lot 폴더 나열 실패: {ex}"}
+        return {"skip": f"LOT 폴더 나열 실패: {ex}"}
     if not wafers:
         return {"skip": "Wafer 폴더 없음"}
     psample = {0, len(wafers) - 1}                                # 첫 · 마지막 Wafer 는 파라미터까지(꼼꼼히 — Lot 중간 변경도 잡게)
     got = list(wpool.map(lambda ie: (walk_wafer_params if ie[0] in psample else walk_wafer_all)(Path(ie[1].path), should_stop),
                          enumerate(wafers)))
     if should_stop and should_stop():
-        return {"skip": "멈춤 요청(이 Lot 은 담지 않음)"}
+        return {"skip": "멈춤 요청(이 LOT 은 담지 않음)"}
     return {"scan_dir": sd, "job_folder": jv, "lot_dir": str(lot_dir), "wafers": [w.name for w in wafers], "got": got}
 
 
@@ -839,11 +839,11 @@ def run(args, log=None, should_stop=None, result=None) -> int:
         return 2
 
     if all_mode:
-        log(f"30일 전체 수집 — 최근 {args.days}일 Report 를 전부 열고 Lot · Wafer 를 전부 봅니다(Wafer 마다 결과 파일만 · Lot 마다 첫 Wafer 는 파라미터까지). "
+        log(f"30일 전체 수집 — 최근 {args.days}일 Report 를 전부 열고 LOT · Wafer 를 전부 봅니다(Wafer 마다 결과 파일만 · LOT 마다 첫 Wafer 는 파라미터까지). "
             "몇 시간 걸릴 수 있고, 멈추면 지금까지 담은 것으로 zip 을 마무리합니다")
     elif wide:
-        log("2차 수집(넓게) — Wafer 폴더 맨 위의 핵심 파일만 읽고(Lot 마다 첫 · 마지막 Wafer 는 Zones 등 하위 폴더의 파라미터까지), "
-            "장비마다 기간 전체에 고르게 Lot 을 고릅니다")
+        log("2차 수집(넓게) — Wafer 폴더 맨 위의 핵심 파일만 읽고(LOT 마다 첫 · 마지막 Wafer 는 Zones 등 하위 폴더의 파라미터까지), "
+            "장비마다 기간 전체에 고르게 LOT 을 고릅니다")
     log(f"1/3 둘러보기 — 장비 {len(roots)}대, 최근 {args.days}일 Report 를 "
         + ("전부 엽니다" if all_mode else f"장비마다 {args.survey}개까지 엽니다" + (" (기간 전체에 고르게)" if wide else "")))
     survey_days = args.look_back if all_mode else args.days
@@ -887,8 +887,8 @@ def run(args, log=None, should_stop=None, result=None) -> int:
                 chosen.append(c); have.add(c["key"]); topup += 1
         cands = chosen
         jobs = len(byjob)
-        log(f"   Report {sum(len(d['reports']) for d in devs if d['ok']):,}개 · Lot 폴더 {len(merged):,}개 · Job {jobs}종 · "
-            f"담을 Lot {len(cands):,}개(최근 {args.days}일 전부 + Job별 {args.per_job_min}개 채우기 {topup}개)")
+        log(f"   Report {sum(len(d['reports']) for d in devs if d['ok']):,}개 · LOT 폴더 {len(merged):,}개 · Job {jobs}종 · "
+            f"담을 LOT {len(cands):,}개(최근 {args.days}일 전부 + Job별 {args.per_job_min}개 채우기 {topup}개)")
     else:
         seen = set()
         cands = [c for c in cands if not (c["key"] in seen or seen.add(c["key"]))]   # 같은 Lot 폴더는 한 번
@@ -899,13 +899,13 @@ def run(args, log=None, should_stop=None, result=None) -> int:
     for c in cands:
         for k in c["cats"]:
             counts[k] = counts.get(k, 0) + 1
-    log("   후보 Lot: " + " · ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda x: -x[1])))
+    log("   후보 LOT: " + " · ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda x: -x[1])))
 
     if args.plan and all_mode:
         per = {}
         for c in cands:
             per.setdefault(c["device"], []).append(c)
-        log("\n장비별 Lot 폴더(30일 전체 — 전부 담는다):")
+        log("\n장비별 LOT 폴더(30일 전체 — 전부 담는다):")
         for d, cs in per.items():
             log(f"   {d:<12} {len(cs):>5}개 · Wafer(Report 표) {sum(len(c['wafers']) for c in cs):>6}장")
         return 0
@@ -913,7 +913,7 @@ def run(args, log=None, should_stop=None, result=None) -> int:
         per = {}
         for c in cands:
             per.setdefault(c["device"], []).append(c)
-        log("\n장비별 후보 Lot(2차 수집은 장비를 돌아가며 하나씩, 각 장비 안에서는 기간 전체에 고르게):")
+        log("\n장비별 후보 LOT(2차 수집은 장비를 돌아가며 하나씩, 각 장비 안에서는 기간 전체에 고르게):")
         for d, cs in per.items():
             log(f"   {d:<12} {len(cs):>3}개 · {stamp(min(c['t'] for c in cs))[:10]} ~ {stamp(max(c['t'] for c in cs))[:10]}")
         return 0
@@ -926,7 +926,7 @@ def run(args, log=None, should_stop=None, result=None) -> int:
                     keys.add(c["key"])
                     dev_count[c["device"]] = dev_count.get(c["device"], 0) + 1
                     chosen.append((cat, c))
-        log("\n고를 Lot(첫 바퀴):")
+        log("\n고를 LOT(첫 바퀴):")
         for cat, c in chosen:
             log(f"   [{cat}] {c['device']} · {c['job']} / {c['lot']} · {len(c['wafers'])}장 · {c['report']}")
         return 0
@@ -975,7 +975,7 @@ def run(args, log=None, should_stop=None, result=None) -> int:
         if time.time() > deadline:
             return f"시간 상한({args.max_minutes:g}분)"
         if len(lots) >= args.max_lots:
-            return f"Lot 수 상한({args.max_lots})"
+            return f"LOT 수 상한({args.max_lots})"
         return ""
 
     def run_wide(pool) -> str:
@@ -1040,7 +1040,7 @@ def run(args, log=None, should_stop=None, result=None) -> int:
             submit()
         return ""
 
-    log(f"\n2/3 Lot 담기 — 저장 위치 {out_dir}")
+    log(f"\n2/3 LOT 담기 — 저장 위치 {out_dir}")
     try:
         with ThreadPoolExecutor(max_workers=args.workers) as pool:
             if all_mode:
@@ -1078,11 +1078,11 @@ def run(args, log=None, should_stop=None, result=None) -> int:
     log("\n3/3 요약 쓰는 중…")
     ok = [x for x in lots if not x.get("skip")]
     lines = [f"AOI Wafer 폴더 로그{' 30일 전체' if all_mode else ' 2차(넓게 · 핵심 파일만)' if wide else ''} · {stamp(time.time())} · 걸린 시간 {(time.time() - t0) / 60:.1f}분",
-             f"담은 Lot {len(ok)}개 (시도 {len(lots)}) · 파일 {sum(x['files'] for x in ok)}개 중 "
+             f"담은 LOT {len(ok)}개 (시도 {len(lots)}) · 파일 {sum(x['files'] for x in ok)}개 중 "
              f"담음 {sum(x['stored'] for x in ok)} · 같은 내용이라 생략 {sum(x['same'] for x in ok)} · "
              f"건너뜀 {sum(x['skipped'] for x in ok)}({'핵심 파일 밖 · 이미지 · .dat' if wide else '.dat · 이미지 · 너무 큼'})",
              f"담은 원본 크기 {sum(x['stored_bytes'] for x in ok) / 1e6:.1f}MB", "",
-             f"{'#':<5}{'갈래':<12}{'장비':<12}{'방식':<6}{'Wafer':>6}{'파일':>7}{'담음':>6}  Job / Lot", "-" * 100]
+             f"{'#':<5}{'갈래':<12}{'장비':<12}{'방식':<6}{'Wafer':>6}{'파일':>7}{'담음':>6}  Job / LOT", "-" * 100]
     for x in lots:
         if x.get("skip"):
             lines.append(f"{x['lot_id'].split('_')[0]:<5}{x['why']:<12}{x['device']:<12}  건너뜀 — {x['skip']}  ({x['job']} / {x['lot']})")
@@ -1092,11 +1092,11 @@ def run(args, log=None, should_stop=None, result=None) -> int:
     lines += ["", "■ 폴더 구조: <번호_장비_Lot>/<Wafer>/<파일> · <번호_장비_Lot>/report/<Report> · <번호_장비_Lot>/_목록.tsv",
               "  _목록.tsv 의 '저장' 칸: zip 이름(담음) · '= 이름'(앞의 파일과 내용이 같아 생략) · '건너뜀: 이유'"
               + (" · '(안 읽음)' 줄 = 그 Wafer 폴더에서 읽지 않은 파일 수" if wide else ""),
-              *(["  <번호_장비_Lot>/_묶음/<파일>.txt = 그 Lot 모든 Wafer 의 결과 파일(WaferInfo · ScanLog · ProductionInfo · Wafer2Table · RecipesInfo ·"
+              *(["  <번호_장비_Lot>/_묶음/<파일>.txt = 그 LOT 모든 Wafer 의 결과 파일(WaferInfo · ScanLog · ProductionInfo · Wafer2Table · RecipesInfo ·"
                  " ExtendedScanMetaData_*)을 '### <Wafer>\t<크기>\t<수정시각>' 줄로 이어 붙인 것",
-                 "  파라미터 표본: Lot 마다 첫 Wafer 는 하위 폴더(Zones · Recipe2-Zones · TrainData …)까지 텍스트 설정 파일 전부 —"
-                 " 같은 내용은 모든 Lot 에 걸쳐 한 번만('= 이름' 은 다른 Lot 을 가리킬 수 있다), lots.json 의 param_wafers"] if all_mode else
-                ["  파라미터 표본: Lot 마다 첫 · 마지막 Wafer 는 하위 폴더(Zones · Recipe2-Zones · TrainData …)까지 텍스트 파일 전부"
+                 "  파라미터 표본: LOT 마다 첫 Wafer 는 하위 폴더(Zones · Recipe2-Zones · TrainData …)까지 텍스트 설정 파일 전부 —"
+                 " 같은 내용은 모든 LOT 에 걸쳐 한 번만('= 이름' 은 다른 LOT 을 가리킬 수 있다), lots.json 의 param_wafers"] if all_mode else
+                ["  파라미터 표본: LOT 마다 첫 · 마지막 Wafer 는 하위 폴더(Zones · Recipe2-Zones · TrainData …)까지 텍스트 파일 전부"
                  " — lots.json 의 param_wafers"] if wide else []),
               "※ NAS 에서 읽기만 했습니다. 원본은 아무것도 바꾸지 않았습니다."]
     if stop_why:
@@ -1109,31 +1109,18 @@ def run(args, log=None, should_stop=None, result=None) -> int:
         pass
     packer.close()
     parts = packer.parts
-    encrypt = all_mode and not getattr(args, "no_encrypt", False)
-    if encrypt and parts:
-        log("\n암호화하는 중… (보낼 파일은 .enc, 저는 같은 도구로 바로 풉니다)")
-        secret = _enc_secret(getattr(args, "key", None))
-        enc = []
-        for pp in parts:
-            e = pp.with_name(pp.name + ".enc")
-            e.write_bytes(encrypt_bytes(pp.read_bytes(), secret))
-            pp.unlink()
-            enc.append(e)
-        parts = enc
+    # 12/16 D125(결정 22): 암호화(.enc)를 없앴다 — 키가 저장소에 있어 가림일 뿐이었다. 그냥 zip 과 평문 요약. 옛 .enc 는 `--decode` 로 계속 푼다.
     summary_path = out_dir / f"{base}_요약.txt"
-    if not encrypt:                                         # 암호화하면 Job·Lot 이름이 든 요약을 평문으로 밖에 두지 않는다(zip 안에 있다)
-        summary_path.write_text(summary, encoding="utf-8")
+    summary_path.write_text(summary, encoding="utf-8")
     if result is not None:
-        result.update(out_dir=str(out_dir), parts=[str(p) for p in parts], summary=(None if encrypt else str(summary_path)),
-                      lots=len(ok), stop_why=stop_why, encrypted=encrypt)
+        result.update(out_dir=str(out_dir), parts=[str(p) for p in parts], summary=str(summary_path),
+                      lots=len(ok), stop_why=stop_why, encrypted=False)
 
-    log(summary if len(lines) < 400 else "\n".join(lines[:6] + ["   … Lot 목록은 zip 안 요약.txt 에"] + lines[-6:]))
-    log("\n보낼 파일:" + ("  (암호화됨 · .enc)" if encrypt else ""))
+    log(summary if len(lines) < 400 else "\n".join(lines[:6] + ["   … LOT 목록은 zip 안 요약.txt 에"] + lines[-6:]))
+    log("\n보낼 파일:")
     for p in parts:
         mb = p.stat().st_size
         log(f"   {p.name}  {mb / 1e6:.2f}MB")
-    if encrypt:
-        log("※ 암호화된 .enc 파일입니다. 받는 사람이 열 수는 없고, 개발자(Claude)가 같은 도구로 바로 풉니다.")
     return 0
 
 
@@ -1174,23 +1161,23 @@ def parse_args(argv=None):
     ap.add_argument("--roots", nargs="+", help="장비 폴더(비우면 DEVICE_ROOTS 전부)")
     ap.add_argument("--out", default="", help="저장 위치(비우면 OUT_DIR)")
     ap.add_argument("--wide", action="store_true",
-                    help="2차 수집: Wafer 폴더 맨 위의 핵심 파일만, 장비마다 기간 전체에 고르게 많은 Lot(기본 30일 · 300 Lot)")
+                    help="2차 수집: Wafer 폴더 맨 위의 핵심 파일만, 장비마다 기간 전체에 고르게 많은 LOT(기본 30일 · 300 LOT)")
     ap.add_argument("--all", action="store_true",
-                    help="30일 전체 수집: 기간 안 Report · Lot · Wafer 전부(Wafer 마다 결과 파일만, Lot 묶음 · 첫 Wafer 는 파라미터까지). 몇 시간 걸린다")
+                    help="30일 전체 수집: 기간 안 Report · LOT · Wafer 전부(Wafer 마다 결과 파일만, LOT 묶음 · 첫 Wafer 는 파라미터까지). 몇 시간 걸린다")
     ap.add_argument("--days", type=int, default=None, help="최근 며칠의 Report 에서 고를지(기본 14 · --wide · --all 30)")
     ap.add_argument("--survey", type=int, default=None, help="장비마다 열어 볼 Report 수(기본 15 · --wide 24)")
-    ap.add_argument("--min-lots", type=int, default=None, help="최소 Lot 수(기본 10 · --wide 300)")
-    ap.add_argument("--max-lots", type=int, default=None, help="최대 Lot 수(기본 150 · --wide 600)")
-    ap.add_argument("--per-job-min", type=int, default=None, help="Job(원문)마다 최소 Lot 수 — --all 에서 30일에 모자라면 옛 Lot 으로 채운다(기본 15)")
+    ap.add_argument("--min-lots", type=int, default=None, help="최소 LOT 수(기본 10 · --wide 300)")
+    ap.add_argument("--max-lots", type=int, default=None, help="최대 LOT 수(기본 150 · --wide 600)")
+    ap.add_argument("--per-job-min", type=int, default=None, help="Job(원문)마다 최소 LOT 수 — --all 에서 30일에 모자라면 옛 LOT 으로 채운다(기본 15)")
     ap.add_argument("--look-back", type=int, default=None, help="Job별 최소를 채우려고 되돌아보는 최대 기간(일, --all 기본 90)")
-    ap.add_argument("--no-encrypt", action="store_true", help="--all 의 출력을 암호화하지 않는다(기본은 암호화 .enc)")
-    ap.add_argument("--decode", nargs="+", metavar="FILE", help="암호화된 .enc 를 풀어 원래 zip 으로(다른 옵션 없이)")
+    ap.add_argument("--no-encrypt", action="store_true", help=argparse.SUPPRESS)   # 12/16 D125: 암호화가 없어져 아무 일도 안 한다(옛 바로가기용)
+    ap.add_argument("--decode", nargs="+", metavar="FILE", help="옛 암호화 .enc 를 풀어 원래 zip 으로(다른 옵션 없이)")
     ap.add_argument("--key", default=None, help="암호(비우면 환경변수 AOI_LOG_KEY, 그것도 없으면 저장소 기본 키)")
-    ap.add_argument("--max-minutes", type=float, default=None, help="이 시간이 지나면 담던 Lot 까지만 하고 마무리(기본 120분 · --all 24시간)")
+    ap.add_argument("--max-minutes", type=float, default=None, help="이 시간이 지나면 담던 LOT 까지만 하고 마무리(기본 120분 · --all 24시간)")
     ap.add_argument("--workers", type=int, default=8, help="동시에 읽는 수")
     ap.add_argument("--part-max", type=int, default=PART_MAX, help=argparse.SUPPRESS)
     ap.add_argument("--part-min", type=int, default=PART_MIN, help=argparse.SUPPRESS)
-    ap.add_argument("--plan", action="store_true", help="고를 Lot 만 보여 주고 끝낸다")
+    ap.add_argument("--plan", action="store_true", help="고를 LOT 만 보여 주고 끝낸다")
     return ap.parse_args(argv)
 
 
