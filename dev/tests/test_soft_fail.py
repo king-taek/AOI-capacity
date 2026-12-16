@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import ast
+import os
 import logging
 from collections import Counter
 from pathlib import Path
@@ -91,3 +92,44 @@ def test_devices_csv_append_failure_is_counted(monkeypatch):
     monkeypatch.setattr(devices, "ensure_kla_rows", boom)
     assert paths.ensure_user_files() is False             # 시작은 그대로 이어진다
     assert sf.pending().get("paths.devices_csv_append") == 1
+
+
+def _boot_root(monkeypatch, tmp_path):
+    from aoi_capacity.utils import paths
+    from aoi_capacity.utils import updater
+    root = tmp_path / "inst"
+    app = root / "app"
+    app.mkdir(parents=True)
+    (app / ".boot_pending").write_text("1", encoding="ascii")
+    (root / "app.old" / "x").mkdir(parents=True)
+    monkeypatch.setenv(paths.APP_HOME_ENV, str(root))
+    monkeypatch.setattr(updater, "_app_root", lambda: app)
+    return root, updater
+
+
+def test_confirm_boot_counts_rename_failure(monkeypatch, tmp_path):
+    """옛 폴더(app.old)가 잠겨 이름을 못 바꾸면 그냥 넘기지 않고 센다(PR 32 Codex 검토)."""
+    root, updater = _boot_root(monkeypatch, tmp_path)
+    monkeypatch.setattr(updater, "_move_aside", lambda p: None)
+    updater.confirm_boot()
+    assert sf.pending().get("updater.confirm_boot_cleanup") == 1
+    assert (root / "app.old").is_dir()
+
+
+def test_confirm_boot_counts_delete_failure_but_keeps_going(monkeypatch, tmp_path):
+    """이름을 바꾼 뒤 지우다 실패해도 멈추지 않고, 실패를 한 번 센다."""
+    root, updater = _boot_root(monkeypatch, tmp_path)
+    real_unlink = os.unlink
+    (root / "app.old" / "x" / "locked.txt").write_text("x", encoding="ascii")
+    (root / "app.old" / "free.txt").write_text("x", encoding="ascii")
+
+    def boom(path, *a, **k):
+        if str(path).endswith("locked.txt"):
+            raise PermissionError("잠김")
+        return real_unlink(path, *a, **k)
+
+    monkeypatch.setattr(os, "unlink", boom)
+    updater.confirm_boot()
+    assert sf.pending().get("updater.confirm_boot_cleanup") == 1
+    left = [p.name for p in root.rglob("*.txt")]
+    assert left == ["locked.txt"]

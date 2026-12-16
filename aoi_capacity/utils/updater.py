@@ -233,8 +233,17 @@ def confirm_boot() -> None:
             return
         for name in ("app.old", "app.bad"):
             trash = _move_aside(root / name)
-            if trash is not None:
-                shutil.rmtree(trash, ignore_errors=True)
+            if trash is None:
+                if (root / name).exists():  # 잠김 · 권한으로 이름을 못 바꿈 — 막지는 않되 센다
+                    soft_fail("updater.confirm_boot_cleanup", detail=f"rename failed: {name}")
+                continue
+            failed: list = []
+            if sys.version_info >= (3, 12):  # 지울 수 있는 건 끝까지 지우고 실패만 모은다(옛 ignore_errors 처럼 멈추지 않음)
+                shutil.rmtree(trash, onexc=lambda _f, _p, exc: failed.append(exc))
+            else:
+                shutil.rmtree(trash, onerror=lambda _f, _p, info: failed.append(info[1]))
+            if failed:
+                soft_fail("updater.confirm_boot_cleanup", failed[0], detail=f"{len(failed)} left in {trash.name}")
     except Exception as e:  # noqa: BLE001 — 시작은 막지 않는다. 옛 폴더(app.old · app.bad)가 남으면 다음 시작이 되돌림을 다시 볼 수 있어 알린다
         soft_fail("updater.confirm_boot_cleanup", e)
 
