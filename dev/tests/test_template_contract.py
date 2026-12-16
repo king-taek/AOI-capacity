@@ -2,7 +2,7 @@
 
 이 파일 한 장은 사용자가 **더블클릭해서 여는 화면**이다. 글자 검사로 지키는 것은 다음뿐이다:
 - 데이터는 `__DATA__` 자리 하나에 박힌다 · 바깥으로 나가는 요청(폰트·스크립트·fetch)이 한 건도 없다 · 브라우저가 NAS 를 읽는 경로가 없다
-- 라이트 단일 테마 · 화면 용어(Scan · Rescan · Test · Error · 에러 후 대기 · 대기)와 금지 용어·금지 기능(옛 추정 코드 · 전 기간 대비 · 열람 시계 · 옛 상수)
+- 라이트 단일 테마 · 화면 용어(Scan · Rescan · Test · Error · Error 후 대기 · 대기)와 금지 용어·금지 기능(옛 추정 코드 · 전 기간 대비 · 열람 시계 · 옛 상수)
 - 분류 정규식이 파이썬·디자인 스크립트와 글자까지 같다(D43) · 모델 구간에 열람 시계(`Date.now`/`new Date`)가 없다(D40)
 - 팝업 셋에 접근 가능한 이름이 있다(D05) · 새 탭으로 여는 링크는 `noopener`
 
@@ -140,8 +140,8 @@ def test_no_view_clock_in_the_model_section():
 
 
 def test_screen_terms_are_the_design_terms_and_old_ones_are_gone():
-    """D48-⑦: Scan · Rescan · Test · Error · 에러 후 대기 · 대기. 옛 화면 용어는 JS 에 남지 않는다."""
-    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">에러 후 대기<", ">대기<"):
+    """D48-⑦: Scan · Rescan · Test · Error · Error 후 대기 · 대기. 옛 화면 용어는 JS 에 남지 않는다."""
+    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">Error 후 대기<", ">대기<"):
         assert term in HTML, term
     for gone in ("중복스캔", "재작업", "미가동", "정지(추정)", "DISPLAY_META", "metricState", "materialIndex", "occurrenceIndex"):
         assert gone not in HTML, gone

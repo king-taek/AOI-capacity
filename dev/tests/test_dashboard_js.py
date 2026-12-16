@@ -324,7 +324,7 @@ def test_home_lists_devices_in_device_order_with_collect_chips_and_the_no_record
     assert re.findall(r'data-fk="dev:([^"]+)"', home) == ["AOI-2", "AOI-3", "AOI-10", "4F-AOI-01"]   # 번호순, 사전순이면 AOI-10 이 AOI-2 앞
     assert chip_ok == "" and "일부 누락" in chip_partial and "수집 실패" in chip_bad
     assert "일부 누락" in home and "수집 실패" in home and "기록 없음 1대" in home
-    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">에러 후 대기<", ">대기<"):
+    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">Error 후 대기<", ">대기<"):
         assert term in home, term
 
 
@@ -550,12 +550,14 @@ def test_recipe_tab_leaves_kla_out():
 
 
 def test_error_tab_leaves_kla_out():
-    """10/6: Error 탭은 KLA 장비를 넣지 않고(장비별 목록에도 없다) 장비 종류 필터는 '전체 장비 · Gen5' 둘뿐(Camtek · KLA 단추 없음, 10/29)."""
+    """10/6: Error 탭은 KLA 장비를 넣지 않는다(장비별 목록에도 없다). 12/16(UI 점검 7): 장비 종류 줄은 다른 탭과 같은 '전체 장비 · Camtek · KLA · Gen5' — KLA 단추는 꺼져 있다."""
     rows = [w("AOI-1", "E1", "08:00", "08:03", status="Alignment Error."), w("K1", "W2", "09:00", "09:10")]
     html, = screen(rows, meta("AOI-1", "K1"), [["errorsHtml"]], state={"pickDay": None})
-    assert "dev:AOI-1" in html and "dev:K1" not in html and "전체 층" in html and "Gen5" in html and ">KLA<" not in html and ">Camtek<" not in html
+    assert "dev:AOI-1" in html and "dev:K1" not in html and "전체 층" in html and "Gen5" in html and ">Camtek<" in html
+    assert re.search(r'<button class="" disabled title="KLA 는 Error 를[^"]*" data-fk="seg:KLA">KLA</button>', html)
     kla_picked, = screen(rows, meta("AOI-1", "K1"), [["errorsHtml"]], state={"pickDay": None, "maker": "kla"})
     assert "dev:AOI-1" in kla_picked                                   # 가동률 탭에서 KLA 를 골라 두어도 Error 탭은 비지 않는다
+    assert re.search(r'<button class="on" data-h="\d+" data-fk="seg:Camtek">', kla_picked)   # 그때 이 탭은 Camtek 이 켜져 보인다(KLA 는 이 탭에 없으니)
 
 
 def test_unjudged_rows_take_the_mode_of_their_report_or_the_nearest_report():
@@ -1290,13 +1292,13 @@ def test_overkill_day_counts_pass_and_max_fault_and_lists_only_devices_with_over
             _okw("AOI-2", "V1", "10:00", "50", lot="LOT-B")]
     (html,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]])
     assert ">60%<" in html and "400개 이상 3장 / 5장" in html          # 500 · 1,500 · 상한 초과 / PASS 4(AOI-2 포함) + 상한 초과 1
-    assert ">75%<" in html and "오버킬 3 / 4장 · 심한 2" in html        # AOI-1 줄
+    assert ">75%<" in html and "Overkill 3 / 4장 · 심한 2" in html        # AOI-1 줄
     assert ">2장<" in html and "Max 1장 포함" in html
     assert "제외 2장" in html                                             # Alignment Error · TEST Lot
     assert 'data-key="okd:AOI-1"' in html and 'data-key="okd:AOI-2"' not in html   # 오버킬이 난 장비만
     assert "Max 1" in html and "1,500" in html                      # LOT 줄: 표 · 최대 Defect(쉼표 원문도 읽음)
     (sev,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]], state={"okTier": "sev"})
-    assert ">50%<" in sev and "심한 오버킬 기준" in sev                  # 심한 단계: 목록 순위·비율이 심한 기준(AOI-1 2 / 4), 카드 1은 늘 400↑
+    assert ">50%<" in sev and "심한 Overkill 기준" in sev                  # 심한 단계: 목록 순위·비율이 심한 기준(AOI-1 2 / 4), 카드 1은 늘 400↑
 
 
 def test_overkill_excluded_count_follows_the_scope_and_tells_reasons():
@@ -1341,7 +1343,7 @@ def test_overkill_period_ranks_jobs_and_defaults_to_camtek():
             _okw("K1", "C1", "10:00", "5000", job="ROOT-HVM-4DT-TB500-H-M1-RDL3_K1", lot="KL@6322")]
     mt = meta("AOI-1", "AOI-2", more=[{"name": "K1", "note": "Y:\\", "report_dir": "", "status": "ok", "kind": "kla"}])
     (cam, kla) = screen(rows, mt, [["okHtml"], ["okHtml"]], state={"okMode": "span"})
-    assert "TB500_RDL3 - Multi" in cam and "오버킬 난 1개" in cam and "없는 1개 숨김" in cam
+    assert "TB500_RDL3 - Multi" in cam and "Overkill 난 1개" in cam and "없는 1개 숨김" in cam
     assert "이 Job 을 돈 장비" in cam and "RDL3_K1" not in cam
     (k,) = screen(rows, mt, [["okHtml"]], state={"okMode": "span", "okMk": "kla"})
     assert "TB500 RDL3" in k                                              # KLA Job 은 화면 표기(D96)
@@ -1432,7 +1434,7 @@ def test_overkill_bar_draws_severe_first_and_lot_row_marks_rows_lot_tracking_can
     (all_, sev) = (screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]])[0], screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]], state={"okTier": "sev"})[0])
     assert re.search(r'<span class="okbar"><i class="s"[^>]*></i><i class="o"', all_)
     assert re.search(r'<span class="okbar sev"><i class="s"[^>]*></i></span>', sev)
-    assert "심한 1 / 2장 · 오버킬 2" in sev and "오버킬 2 / 2장 · 심한 1" in all_
+    assert "심한 1 / 2장 · Overkill 2" in sev and "Overkill 2 / 2장 · 심한 1" in all_
     assert all_.count("열 수 없음") == 1 and 'class="rowbtn okl na"' in all_
 
 

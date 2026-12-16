@@ -15,6 +15,8 @@ import os
 from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 
+from .utils.soft_fail import soft_fail
+
 FILE_NAME = "recipe_groups.json"
 MAX_BYTES = 8 * 1024 * 1024
 MAX_GROUPS = 2000
@@ -53,7 +55,8 @@ def _read(path: Path) -> Optional[dict]:
         if not path.is_file() or path.stat().st_size > MAX_BYTES:
             return None
         return normalize(json.loads(path.read_text(encoding="utf-8-sig")))
-    except (OSError, ValueError):
+    except (OSError, ValueError) as e:            # 레시피 묶음 파일이 깨졌거나 못 읽음 — 묶음 없이 계속, 알린다
+        soft_fail("recipes.read_groups", e, path.name)
         return None
 
 
