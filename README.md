@@ -1,7 +1,7 @@
 # AOI Capacity — AOI 장비 가동률
 
 Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInfo.ini` 를 읽어 장비별 가동률을 내는 프로그램입니다
-(하루 24시간 막대를 Scan · Rescan · Test · Error · 에러 후 대기 · 대기 로 나눕니다). 두 조각으로 나뉩니다.
+(하루 24시간 막대를 Scan · Rescan · Test · Error · Error 후 대기 · 대기 로 나눕니다). 두 조각으로 나뉩니다.
 
 | | 하는 일 |
 |---|---|
@@ -33,7 +33,7 @@ Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInf
 
 | 메뉴 | 내용 |
 |---|---|
-| 가동률 | 선택한 날짜의 평균 가동률 · Error 2칸과 30대 24시간 막대 목록(Scan · Rescan · Test · Error · 에러 후 대기 · 대기). 층 필터 · 정렬 · 날짜 이동. 줄을 누르면 **장비 팝업**(통계 6칸 · 24시간 막대 · Lot 이름표 · Lot 원문 · Report 열기) |
+| 가동률 | 선택한 날짜의 평균 가동률 · Error 2칸과 30대 24시간 막대 목록(Scan · Rescan · Test · Error · Error 후 대기 · 대기). 층 필터 · 정렬 · 날짜 이동. 줄을 누르면 **장비 팝업**(통계 6칸 · 24시간 막대 · Lot 이름표 · Lot 원문 · Report 열기) |
 | Error | 기간(일자별 / 최근 7·21일 / 전체) · 층 · 지표(건수 / 대기 시간) → 날짜별 차트 → 유형별 · 장비별 · Job별. 장비 줄은 **Error 상세 팝업**(언제 났나 · 유형별 · 최근 21일 · Lot 별 원문), 유형·Job 은 그 팝업 |
 | 추이 | 일 · 주 · 월 평균 + 장비별 히트맵. 선택한 기간의 값만 보여 주며 전 기간 대비는 두지 않습니다 |
 | TB500 · Kendall | 표기명 Job 21개만 보는 탭(옛 이름 '리포트'). 배치시간 = 준비 + 장당 × 장수 회귀(± 표준오차, 표본 5개 미만은 생략), 최빈 장수 환산, Error, Error 대기, 평균 Defect(`faults` 열이 있는 행의 장당 평균 — 옛 캐시는 재수집해야 채워짐). Job 을 펼치면 장비별 |
@@ -42,7 +42,7 @@ Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInf
 가동률 = (Scan + Rescan) ÷ 24시간. 수집한 날(오늘)만 00:00 부터 **모든 장비의 마지막 기록**까지로 나눕니다(아직 오지 않은 시간을 대기로 세지 않기 위해). '오늘' 은 브라우저의 오늘이 아니라 **수집 시각의 날짜**입니다 — 같은 파일을 며칠 뒤 열어도 숫자가 같습니다(화면 위에 '2026-09-18 12:59 수집 기준').
 한 장비의 1분은 한 번만 셉니다: INI 로 시각이 확실한 구간을 먼저 놓고(겹치면 Error > Scan > Rescan > Test), Report 의 배치 시작~종료에서 남은 빈 시간을 INI 가 없는 Wafer 들이 똑같이 나눠 갖습니다(장비 팝업에 '배치 시각으로 추정' 표).
 Lot 이름에 `TEST` 가 있는 배치는 전부 Test 로 보고 분모에는 들어가고 분자에서만 뺍니다(그 안의 Error 도 세지 않습니다). 같은 자재(Job 병합 키 · Lot · Wafer ID)를 **앞선 시도가 Pass 였는데** 다시 스캔한 것은 장비와 무관하게 **Rescan** 이고, 앞선 시도가 Error·Skipped·중단이었으면 정상 Scan 입니다. Rescan 도 가동시간에 들어갑니다.
-Error 는 **Lot 단위**로 셉니다(같은 Lot 의 같은 유형은 1건). INI 가 없는 Error 는 그 배치의 빈 시간을 Error 시간으로 받습니다. Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백이 '에러 후 대기' 이고(배치 안에서 Error 뒤 스캔이 이어지면 그 사이는 스캔), 그날 마지막 것은 관측 종료(로드한 데이터의 마지막 시각)까지만 셉니다. 자정을 넘는 배치는 시간만 두 날로 나뉩니다.
+Error 는 **Lot 단위**로 셉니다(같은 Lot 의 같은 유형은 1건). INI 가 없는 Error 는 그 배치의 빈 시간을 Error 시간으로 받습니다. Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백이 'Error 후 대기' 이고(배치 안에서 Error 뒤 스캔이 이어지면 그 사이는 스캔), 그날 마지막 것은 관측 종료(로드한 데이터의 마지막 시각)까지만 셉니다. 자정을 넘는 배치는 시간만 두 날로 나뉩니다.
 Lot 이름은 Report 파일명에서 뽑아 정리해 보여 주고(`Setup1_FKC-PIDS5` → `FKC`), Job 은 통계에서만 이름 변형(`_Copy` · `LIVE` · 장비별 복사본 · 날짜 접미)을 묶고 표기는 원문 그대로 둡니다.
 화면 규칙의 정본은 `CLAUDE.md` 의 '레이아웃' 절입니다. 디자인 세션의 스크립트(`docs/design/dashboard-redesign/scripts/make_aoi_data.js`)는 Job 병합·Lot 이름 규칙의 출처이자
 legacy 프로필 동일성의 근거일 뿐이며, 제품과 다른 곳(장비-일 50% 추정 없음 · 대기 상한 없음 · 오늘 분모 등)은 `docs/design/dashboard-redesign/STATUS.md` 에 있습니다.
