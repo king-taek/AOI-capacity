@@ -44,6 +44,7 @@ from typing import Callable, List, Optional, Tuple
 
 from .. import i18n
 from . import paths
+from .soft_fail import soft_fail
 
 DEFAULT_REPO = "king-taek/AOI-capacity"
 # 자동 업데이트 기준은 저장소의 GitHub 기본 브랜치다. 이름은 api 로 동적 조회하고, 실패하면 아래 상수를 폴백으로 쓴다.
@@ -106,8 +107,8 @@ def _ssl_context():
     try:
         import truststore
         return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001 — OS 신뢰 저장소(사내 CA)를 못 쓰면 파이썬 기본으로. 사내망에서 업데이트 확인이 실패할 수 있어 알린다
+        soft_fail("updater.truststore", e)
     try:
         ctx = ssl.create_default_context()
         ctx.load_default_certs()
@@ -234,8 +235,8 @@ def confirm_boot() -> None:
             trash = _move_aside(root / name)
             if trash is not None:
                 shutil.rmtree(trash, ignore_errors=True)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001 — 시작은 막지 않는다. 옛 폴더(app.old · app.bad)가 남으면 다음 시작이 되돌림을 다시 볼 수 있어 알린다
+        soft_fail("updater.confirm_boot_cleanup", e)
 
 
 def _pending_dir(root: Path) -> Path:
@@ -303,8 +304,8 @@ def current_version() -> Optional[dict]:
 def _write_version_to(root: Path, sha: str, branch: str, repo: str) -> None:
     try:
         (Path(root) / "VERSION").write_text(json.dumps({"sha": sha, "branch": branch, "repo": repo}), encoding="utf-8")
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001 — 버전 표식을 못 쓰면 결과 화면 버전 표기가 낡는다
+        soft_fail("updater.write_version", e)
 
 
 def _write_version(sha: str, branch: str, repo: str) -> None:
@@ -395,8 +396,8 @@ def _default_branch(repo: str, timeout: float = 10.0) -> str:
         if b:
             _default_branch_cache[repo] = b
             return b
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001 — 오프라인이면 내장 기본 브랜치로
+        soft_fail("updater.default_branch", e)
     return DEFAULT_BRANCH
 
 
