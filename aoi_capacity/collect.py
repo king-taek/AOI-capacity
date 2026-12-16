@@ -133,7 +133,7 @@ INI_KEYS = {
 #: 바꾸면 올린다. 캐시는 Report 의 수정시각만 보고 재파싱을 건너뛰므로, 이 번호가 다르면 캐시를 읽을 때
 #: `norm_status`·`scan_type` 을 원문(status·lot)에서 **NAS 접근 없이** 다시 계산한다(`_rederive_rows`).
 #: INI 경로가 바뀌는 수정(빈 job 되찾기 등)은 Report 를 다시 읽어야 하므로 '누락 복구'(`recover`)가 따로 있다.
-PARSER_VERSION = 6
+PARSER_VERSION = 7   # 12/16 D125(결정 21): 배치 밖으로 걸친 행의 슬롯 번호를 캐시에서 지운다
 #: 누락 복구가 다시 읽는 대상 — INI 를 못 찾았거나 읽다 실패한 행이 있는 Report 만.
 #: STALE(다른 시도가 덮어쓴 INI)은 다시 읽어도 되돌아오지 않고, NO_WAFER_ID(자리표시)·BATCH_FAILED 는 경로 자체가 없다.
 #: MOVED_ONLY(폴더에 `MoveResultFlag` 만 있고 INI 가 없음 = 이동만 되고 아직 스캔 안 함, 실물 AOI-4 `XBL WBG\24`)는 뒤에 스캔되면 INI 가 생긴다.
@@ -672,6 +672,16 @@ def is_recipe_tab_job(job) -> bool:
     return bool(RECIPE_TAB_JOB_RE.search(str(job or "")))
 
 
+#: 12/16 D125(결정 14): 레시피 칸에 RecipesInfo.ini 의 레시피를 **전부** 적는 Job(RDL 밖) — TB500 PI · Kendall.
+#: Report 표에는 첫 레시피 하나만 찍힌다. RDL 처럼 WaferInfo 이름으로 단일을 판정하지는 않는다(멀티일 때만 레시피 칸을 채운다 —
+#: 그 행은 아래 규칙대로 scan_mode MULTI) · 결과 화면은 이 Job 들을 멀티/단일로 나누지 않는다(D120).
+ALL_RECIPES_JOB_RE = re.compile(r"TB500[ _-]*LIVE[ _-]*PI|KENDALL", re.I)
+
+
+def is_all_recipes_job(job) -> bool:
+    return bool(ALL_RECIPES_JOB_RE.search(str(job or ""))) and not is_rdl_job(job)
+
+
 def read_recipe_settings(path) -> dict:
     """Wafer 폴더의 `Recipe.ini` → {"cr_every": "Lot", "af_every": "Wafer"} (읽기 전용 · 이 두 키만)."""
     return parse_recipe_settings(nas_guard.read_text(path))
@@ -1065,6 +1075,50 @@ def _slot_targets(cache: dict) -> List[Tuple[str, dict]]:
             if not e.get("superseded_by") and not e.get("slot_checked") and any(_needs_slot(r) for r in e.get("rows") or ())]
 
 
+
+#: 12/16 D125(결정 21) — 슬롯 번호를 믿고 쓸 수 있는 INI 인가. 현택: "OCR기계가 한두글자 잘못읽을수도 있어" →
+#: UseWaferID · UseLot 이 Report 와 **두 글자 넘게** 다를 때만 다른 Wafer 로 본다(대문자 · 영숫자만 비교, 6자 미만 짧은 ID 는 글자 그대로 같아야).
+#: 시간 근거는 배치 안에 여유 없이 담긴 것(STRICT_IN_BATCH)이나 배치 시각이 없어 판단하지 않는 것(UNKNOWN_BATCH)만 —
+#: 같은 INI 를 Report 여럿이 가리킬 때(9/18 샘플 413개 · 829행) ±여유로만 걸친 Report 에는 붙이지 않는다(D37 과 같은 기준).
+SLOT_ID_TYPO_MAX = 2
+SLOT_TIME_BASES = ("STRICT_IN_BATCH", "UNKNOWN_BATCH")
+
+
+def _id_norm(v) -> str:
+    return re.sub(r"[^0-9A-Z]", "", str(v or "").upper())
+
+
+def _edit_distance(a: str, b: str, cap: int) -> int:
+    """레벤슈타인 거리(cap+1 에서 멈춘다)."""
+    if abs(len(a) - len(b)) > cap:
+        return cap + 1
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            cur[j] = min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb))
+        if min(cur) > cap:
+            return cap + 1
+        prev = cur
+    return prev[-1]
+
+
+def ids_close(ini_id, report_id) -> bool:
+    """INI 쪽 ID 가 비었거나 Report 쪽과 같은 Wafer 로 볼 만큼 가까운가(OCR 한두 글자 오독 허용)."""
+    a, b = _id_norm(ini_id), _id_norm(report_id)
+    if not a or not b or a == b:
+        return True
+    if min(len(a), len(b)) < 6:
+        return False
+    return _edit_distance(a, b, SLOT_ID_TYPO_MAX) <= SLOT_ID_TYPO_MAX
+
+
+def slot_usable(auto_cycle: dict, wafer_id, lot, basis) -> bool:
+    """WaferInfo.ini `[AutoCycleInfo]` 의 ActiveSlot 을 이 행에 써도 되는가(D125 결정 21 ①②)."""
+    return (basis in SLOT_TIME_BASES and ids_close(auto_cycle.get("UseWaferID"), wafer_id)
+            and ids_close(auto_cycle.get("UseLot"), lot))
+
+
 def _fill_slot_into(cfg: dict, cache: dict, devs: List[dict], fixed: float, log, progress, should_stop,
                     saver: Optional[_FillSaver] = None) -> Dict[str, int]:
     """'옛 기간 빈칸 채우기' 의 슬롯 번호 — 값이 빈 장마다 처음 INI 를 찾은 Wafer 폴더(행의 코드로 되짚음)의 `WaferInfo.ini` 한 장만 정확 경로로 읽어
@@ -1101,6 +1155,8 @@ def _fill_slot_into(cfg: dict, cache: dict, devs: List[dict], fixed: float, log,
                 why = "no_active_slot"
             elif a.get("WaferStartTime", "") != r.get("wafer_start_time"):
                 why = "time_mismatch"
+            elif not slot_usable(a, r.get("wafer_id"), r.get("lot"), r.get("time_basis")):
+                why = "id_or_batch"                       # D125(결정 21): 다른 Wafer 의 INI 거나 배치 밖으로 걸친 Report
             else:
                 out, why = str(int(slot)), ""
         progress(done.bump(), total, i18n.KO.GAPS_PHASE_SLOT_FMT.format(device=name))
@@ -1139,6 +1195,7 @@ def _fill_slot_into(cfg: dict, cache: dict, devs: List[dict], fixed: float, log,
     saver.end(bool(st["stopped"]))
     _say_unless_empty(log, total, "슬롯 번호 채우기: " + " · ".join(f"{k}={v}" for k, v in st.items()))
     for why, label in (("no_active_slot", "INI 에 ActiveSlot 없음"), ("time_mismatch", "INI 시각이 행과 달라 쓰지 않음(폴더가 다시 쓰임)"),
+                       ("id_or_batch", "INI 의 Wafer ID · Lot 이 Report 와 두 글자 넘게 다르거나 배치 밖으로 걸침"),
                        ("ini_unreadable", "INI 를 읽지 못함")):
         by = why_by.get(why)
         if by:
@@ -1340,7 +1397,7 @@ def fill_gaps_budget_into(cfg: dict, cache: dict, devs: List[dict], budget_sec: 
                 same = ok == "ok" and got.get("AutoCycleInfo", {}).get("WaferStartTime", "") == r.get("wafer_start_time")
                 if "slot" in needs and same:
                     slot = str(got.get("AutoCycleInfo", {}).get("ActiveSlot", "")).strip()
-                    if slot.isdigit():
+                    if slot.isdigit() and slot_usable(got.get("AutoCycleInfo", {}), r.get("wafer_id"), r.get("lot"), r.get("time_basis")):
                         out["slot"] = str(int(slot))
                 if "rdl" in needs and same:
                     rk, names = memo.recipes(os.path.join(w, "RecipesInfo.ini"))
@@ -1674,6 +1731,7 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
     want_settings = is_recipe_tab_job(rep.get("job", ""))
     lot_seen: Dict[str, bool] = {}                  # 이 Report 안에서 확인한 Lot 폴더 → 있음(PC-02)
     rdl = is_rdl_job(rep.get("job", ""))
+    all_rcp = is_all_recipes_job(rep.get("job", ""))  # D125: TB500 PI · Kendall — 레시피 칸에 전부
     single_report = False                              # PC-01: RDL 이 아닌 Job 은 첫 EXACT 장에 RecipesInfo.ini 가 없으면 같은 Report 의 나머지 장도 단일(D78 한 Report = 한 방식) — 열지 않는다
     for w in rep["wafers"]:
         causes = norm_causes(w["status"])
@@ -1749,7 +1807,8 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
                     if found_job != rep["equipment"]:
                         iss.append((ISSUE_JOB_FOLDER_DIFFERS, found_job))
                     names = None
-                    if r["ini_match"] == "EXACT" and str(a.get("ActiveSlot", "")).strip().isdigit():
+                    if (r["ini_match"] == "EXACT" and str(a.get("ActiveSlot", "")).strip().isdigit()
+                            and slot_usable(a, w["wafer_id"], w["lot"], r["time_basis"])):   # D125(결정 21) ①②
                         r["slot_no"] = str(int(a["ActiveSlot"]))      # 카세트 슬롯 번호 — STALE 이면 다른 시도의 값일 수 있어 쓰지 않는다
                     if r["ini_match"] == "EXACT":
                         # 10/11(D86 Q4): 실제 촬영 초 — 모든 Job 의 EXACT 장. ScanLog.ini 하나 + (멀티면) 두 번째 레시피의 ExtendedScanMetaData 하나, 정확 경로만.
@@ -1757,7 +1816,7 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
                         # 그리고 같은 Report 의 첫 장에 없었으면 나머지 장은 열지 않는다(대부분인 단일 스캔 장의 '없음' 왕복을 덜어 준다).
                         wdir = os.path.join(found_in, rel_found)
                         lk, lv = memo.sub("scanlog", read_scan_log, os.path.join(wdir, "ScanLog.ini"))
-                        if rdl or (lk == "ok" and not single_report):
+                        if rdl or ((lk == "ok" or all_rcp) and not single_report):
                             rk, names = memo.recipes(os.path.join(wdir, "RecipesInfo.ini"))
                             names = names if rk == "ok" else None
                             single_report = single_report or (rk == "missing" and not rdl)
@@ -1768,6 +1827,8 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
                         sec_ = scan_seconds(st, en, lv if lk == "ok" else None, second)
                         if sec_ is not None:
                             r["scan_sec"] = str(sec_)
+                        if all_rcp and names and len(names) > 1:
+                            r["recipe"] = "|".join(names)      # D125: 멀티 스캔이면 실제로 돈 레시피 전부
                     if r["ini_match"] == "EXACT" and rdl:
                         # 10/5: RecipesInfo.ini 는 RDL Job 만 본다(사용자 — 멀티/단일을 바꿔 돌리는 건 RDL 뿐, 다른 Job 은 파일 열기를 늘리지 않는다).
                         # 10/5: 멀티 스캔(x20+x5)은 Report 표의 Recipe 칸에 `x20` 만 찍힌다(실물 GVB·GVC·LGA·LHP 확인).
@@ -2120,6 +2181,9 @@ def _rederive_rows(cache: dict) -> int:
             if (r.get("scan_mode") == "SINGLE" and new["outcome"] != "PASS" and "|" not in str(r.get("recipe") or "")
                     and is_rdl_job(r.get("job"))):
                 r["scan_mode"] = ""                      # 11/25(`rdl_mode_from`): PASS 가 아닌 RDL 장의 '단일' 은 근거가 아니었다 — 화면이 Report 로 채운다
+                changed += 1
+            if r.get("slot_no") and r.get("ini_match") == "EXACT" and new["time_basis"] not in SLOT_TIME_BASES:
+                r["slot_no"] = ""                        # 12/16 D125(결정 21 ②): 같은 INI 를 가리킨 다른 Report 의 슬롯일 수 있다
                 changed += 1
             r.setdefault("slots", "")
             for c in QUALITY_COLS:

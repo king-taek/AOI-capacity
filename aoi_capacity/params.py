@@ -22,6 +22,7 @@ import re
 from typing import Dict, Iterable, List, Optional, Tuple
 
 from . import nas_guard
+from .utils.soft_fail import soft_fail
 
 #: Wafer 폴더 맨 위에서 읽는 파일(대소문자 무시). MultiRecipe · Zones.ini · Recipe2-Zones.ini 는 화면에 그리지 않고 레시피 이름 · Zone 순서에만 쓴다.
 TOP_FILES = ("Recipe.ini", "RTP.txt", "GlobalRTP.ini", "DefectsClustering.ini", "AlignRtp.ini", "Params_AlignRTP.ini",
@@ -84,8 +85,8 @@ def read_wafer_files(wdir: str) -> Dict[str, bytes]:
         if hit and not hit[1]:
             try:
                 out[name] = nas_guard.read_bytes(os.path.join(wdir, hit[0]))
-            except OSError:
-                pass
+            except OSError as e:                 # 그 파일만 빠진다 — 파라미터 탭이 비어 보일 수 있어 센다
+                soft_fail("params.read_file", e, name)
     for sub in SUB_DIRS:
         hit = top.get(sub.lower())
         if not (hit and hit[1]):
@@ -94,19 +95,20 @@ def read_wafer_files(wdir: str) -> Dict[str, bytes]:
         try:
             with nas_guard.scandir(sd) as it:
                 names = sorted(e.name for e in it if e.name.lower().endswith(".ini") and e.is_file())
-        except OSError:
+        except OSError as e:
+            soft_fail("params.list_subdir", e, sub)
             continue
         for n in names:
             try:
                 out[f"{sub}/{n}"] = nas_guard.read_bytes(os.path.join(sd, n))
-            except OSError:
-                pass
+            except OSError as e:
+                soft_fail("params.read_file", e, f"{sub}/{n}")
     hit = top.get("focusmapping")
     if hit and hit[1]:
         try:
             out[FOCUS_REL] = nas_guard.read_bytes(os.path.join(wdir, hit[0], "FocusMapping.ini"))
-        except OSError:
-            pass
+        except OSError as e:
+            soft_fail("params.read_file", e, FOCUS_REL)
     return out
 
 

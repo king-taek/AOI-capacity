@@ -19,11 +19,14 @@ from typing import List
 from PyQt6.QtCore import QObject, QThread, pyqtSignal
 
 from .. import collect, i18n, nas_guard, publish
+from ..utils import soft_fail
 from ..utils.config import ConfigError
 
 STATE_COMPLETED, STATE_COMPLETED_WITH_WARNINGS = "completed", "completed_with_warnings"
 #: 실패 종류 — html: 캐시까지 저장했고 결과 HTML 만 못 씀 · config: 설정 · nas: 장비 NAS 아래에 쓰려 함 · rebuild: 재구축 검증 실패 · io: 파일/네트워크 · other
 FAIL_KINDS = ("html", "config", "nas", "rebuild", "io", "other")
+#: 막지 않고 넘긴 실패(`utils/soft_fail`)의 경고 종류 — 수집은 정상이고 알림에 건수만 보인다(12/16 RC3)
+WARN_SOFT_FAIL = "soft_fail"
 
 
 def failure_kind(exc: BaseException, stage: str) -> str:
@@ -82,6 +85,8 @@ class CollectResult:
                 out.append(i18n.KO.COLLECT_DONE_PUBLISH_FULL_FAILED_FMT.format(path=w.get("path", ""), error=w.get("error", "")))
             elif w.get("kind") == "publish_full_locked":
                 out.append(i18n.KO.COLLECT_DONE_PUBLISH_FULL_LOCKED_FMT.format(path=w.get("path", "")))
+            elif w.get("kind") == WARN_SOFT_FAIL:
+                out.append(i18n.KO.COLLECT_SOFT_FAIL_FMT.format(n=w.get("n", 0), where=", ".join(w.get("where") or [])))
             else:
                 out.append(str(w.get("error") or w))
         return out
@@ -103,6 +108,9 @@ class CollectResult:
                 pub.setdefault(("fail", w.get("why") or ""), []).append(w)
             elif kind in ("publish_locked", "publish_full_locked"):
                 pub.setdefault(("locked", ""), []).append(w)
+            elif kind == WARN_SOFT_FAIL:
+                items.append({"head": K.OUTCOME_SOFT_FAIL_HEAD_FMT.format(n=w.get("n", 0)), "desc": K.OUTCOME_SOFT_FAIL_DESC,
+                              "action": "log", "tip": "\n".join(w.get("where") or [])})
             else:
                 items.append({"head": str(w.get("error") or w), "desc": "", "action": "log", "tip": ""})
         what = lambda ws: K.OUTCOME_WHAT_JOIN.join(K.PUBLISH_WHAT_FULL if w["kind"].startswith("publish_full") else K.PUBLISH_WHAT_LOT for w in ws)
@@ -124,6 +132,10 @@ class CollectResult:
                           "desc": K.OUTCOME_PARTIAL_DESC_FMT.format(reports=len(self.errors)), "action": "log", "tip": ""})
         elif self.errors and not items:
             items.append({"head": K.COLLECT_DONE_SEE_LOG, "desc": "", "action": "log", "tip": ""})
+        future = [(str(d["name"]), int(d.get("future") or 0)) for d in self.dev_meta if int(d.get("future") or 0) > 0]
+        if future:                                   # 12/16 D125(결정 19 · CORE-04): 로그 한 줄뿐이던 것을 알림에도 — 시계가 틀린 장비를 바로 보게
+            items.append({"head": K.OUTCOME_FUTURE_HEAD_FMT.format(n=sum(n for _d, n in future), names=", ".join(d for d, _n in future)),
+                          "desc": K.OUTCOME_FUTURE_DESC, "action": "", "tip": "\n".join(K.OUTCOME_FUTURE_TIP_FMT.format(device=d, n=n) for d, n in future)})
         return items
 
     @property
@@ -225,6 +237,9 @@ class CollectorWorker(QThread):
         cache_status = str(stats.get("cache_status") or collect.CACHE_OK)
         if cache_status == collect.CACHE_CORRUPT:
             warnings.append({"kind": "cache", "path": str(stats.get("cache_preserved") or self.cfg.get("cache_file") or "")})
+        sf = soft_fail.drain()                            # 12/16 RC3: 앱 시작 · 이 수집 동안 막지 않고 넘긴 실패 — 처음엔 숫자만(자세히는 app.log)
+        if sf:
+            warnings.append({"kind": WARN_SOFT_FAIL, "n": sum(sf.values()), "where": sorted(sf)})
         result = CollectResult(rows=len(rows), devices=len(dev_meta), dev_meta=dev_meta, errors=errors, html_path=path,
                                elapsed=time.time() - started, warnings=warnings, cache_status=cache_status,
                                published=str(pub.get("dir", "")) if pub.get("ok") or pub.get("locked") else "",

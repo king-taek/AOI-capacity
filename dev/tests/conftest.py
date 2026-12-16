@@ -42,6 +42,8 @@ def isolated_data(tmp_path, monkeypatch):
         from aoi_capacity.utils import paths, prefs
         paths._MADE_DIRS.clear()
         prefs._cached = None
+        from aoi_capacity.utils import soft_fail
+        soft_fail._reset_for_tests()                   # 12/16: 앞 시험이 남긴 '막지 않고 넘김' 건수가 다음 시험의 알림에 섞이지 않게
     except Exception:  # noqa: BLE001 - 아직 모듈이 없을 수 있다(M0 단계)
         pass
     return home

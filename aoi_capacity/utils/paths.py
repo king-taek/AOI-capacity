@@ -112,8 +112,9 @@ def ensure_user_files() -> bool:
 
             devices.ensure_kla_rows(dst)
             devices.ensure_camtek_rows(dst)
-        except Exception:  # noqa: BLE001 — 덧붙이기는 편의 기능이라 실패해도 시작을 막지 않는다
-            pass
+        except Exception as e:  # noqa: BLE001 — 덧붙이기는 편의 기능이라 실패해도 시작을 막지 않는다. 새 장비 줄이 빠질 수 있어 알린다
+            from .soft_fail import soft_fail
+            soft_fail("paths.devices_csv_append", e)
         return False
     src = default_devices_csv()
     if src.is_file():
