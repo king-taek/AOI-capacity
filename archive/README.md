@@ -17,6 +17,9 @@
 | `docs/design/dashboard-redesign/patch/collector-backup-lookup.md` | `design/patch/collector-backup-lookup.md` | 수집기 수정안 — 커밋 `6b4a114` 로 적용됨(`devices.scan_dirs_of` · `collect.ini_roots_for` · `MOVED_ONLY`) |
 | `docs/design/dashboard-redesign/app/Err-Popup-A.dc.html` | `design/app/Err-Popup-A.dc.html` | 승인된 Error 상세 팝업 시안 — 본체와 제품 화면에 반영됨 |
 | `docs/design/dashboard-redesign/app/AOI-4 해결 제안.dc.html` · `aoi-recovery.json` | `design/app/` | 수집기 수정 제안서와 그 검증 결과 — 위 patch 와 함께 적용 완료. 제안서는 `support.js` 런타임과 `aoi-recovery.json` 을 같은 폴더에서 읽는 DC 형식이라 여기서는 열리지 않는다(내용은 텍스트로 읽을 수 있다) |
+| `docs/proposals/rdl_2026-10-07.html` · `rdl_2026-10-07_preview.py` | `docs/rdl_2026-10-07.html.gz` · `docs/rdl_2026-10-07_preview.py` | 10/7 RDL 단일스캔 개편 제안서(4.7MB, 그림 포함)와 그 미리보기 스크립트 — D80 · D84 · D85 로 반영 끝(12/13 저장소 청소). 스크립트 안의 경로 안내는 옛 위치 그대로다 |
+| `docs/review/handoff_2026-10-06/` | `review/handoff_2026-10-06/` | 10/6 Codex 화면 검토 handoff C1~C8 — D79 로 구현 끝(12/13 저장소 청소). 검토 지침 `CODEX_*.md` 두 장은 다시 쓸 수 있어 `docs/review/` 에 남겼다 |
+| `docs/audit/improvement_plan_2026-09-20.json` · `improvements_2026-09-20.json` | `audit/*.json.gz` | 9/20 전체 감사 개선 항목 51개와 실행 계획 — P0~P5 끝(12/13 저장소 청소) |
 
 ## 같은 결정으로 압축만 한 것(위치는 그대로)
 
