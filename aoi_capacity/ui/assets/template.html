@@ -3209,7 +3209,7 @@ function lotHtml(){
   const X=lotIndex(),Q=(state.lotQ||"").trim().toUpperCase(),pick=state.lotPick,mk=state.lotMk||"all";
   const LF=state.lotFrom&&pick&&pick.k==="lot"&&pick.v===state.lotFrom.v?state.lotFrom:null;   /* 11/25(ERR-08): Overkill 에서 누르고 온 스캔 — 강조 · 눌렀던 이름 · 되돌아가기 */
   const fmtT=t=>{const d=new Date(t);return md(dk(d))+" "+hhmm(t);};
-  const MR=lotMulti(X,state.lotQ);   /* 12/16: 여러 Wafer ID · LOT 을 한꺼번에(띄어쓰기 · 쉼표 · 줄바꿈) — 낱말마다 한 줄. 아니면 지금 검색 그대로 */
+  const MR0=lotMulti(X,state.lotQ),mkN=mk==="kla"?"KLA":"Camtek",MR=MR0&&mk!=="all"?MR0.map(o=>o.k==="lot"&&!o.L.kinds.has(mk)?{q:o.q,k:null,why:`${mkN} 스캔 없음`}:o):MR0;   /* 12/16: 여러 Wafer ID · LOT 을 한꺼번에(띄어쓰기 · 쉼표 · 줄바꿈) — 낱말마다 한 줄. 아니면 지금 검색 그대로. LOT 은 위 종류(Camtek · KLA)를 따르고, Wafer 는 한 개 찾기처럼 종류와 상관없이 */
   const SR=MR?{list:MR.filter(o=>o.k),dev:null,devN:0,widN:0}:lotSearch(state.lotQ||"",mk),list=SR.list;   /* 기호 무시 · 장비 이름 · ID 없는 Report(11/25) */
   const wTot=SR.widN;   /* 11/25(LOTA-04): 맞은 Wafer 전체 수 — 목록에는 12개까지 */
   const shown=MR?[]:list.slice(0,40);
@@ -3234,7 +3234,7 @@ function lotHtml(){
     const tl2=L.devs.size>1?`장비 ${L.devs.size}대`:"",tl2t=la&&fmtD(t0)!==fmtD(la.t)?` title="첫 스캔 ${fmtD(t0)}"`:"";
     return `<button ${at}><span class="lp1"><b class="mono">${esc(lotLabel(L)||"(이름 없음)")}</b>${(dupT.get(lotLabel(L))||0)>1?`<small class="muted">${fmtD(t0)}~</small>`:""}${L.over.size?`<span class="pill warn" title="같은 Wafer 를 스캔한 다른 LOT 이 있습니다(합치면 25 wafer 를 넘어 따로 묶음)">다른 LOT 과 겹침</span>`:""}${lotErrB(eW,`이 LOT 의 스캔에서 Error 가 난 wafer ${eW}개(서로 다른 wafer · Test 스캔 제외)`)}</span>${la?`<span class="lp2"><span class="lpk">마지막 스캔:</span>${lotStgB(la.stg)}<b>${esc(la.dev)}</b><span class="num">· ${fmtT(la.t)} · ${L.ids.size} wafer</span>${tl2?`<span class="lpt"${tl2t}>${tl2}</span>`:""}</span>`:""}${mq?`<span class="lp3">일치: ${hiQ(mq)}</span>`:""}</button>`;};
   /* 여러 개 찾기 줄: 넣은 것 → LOT 이름 / 마지막 스캔(단계 · 장비 · 시각). 못 찾은 낱말도 줄을 남긴다. 누르면 그 LOT(Wafer 면 그 Wafer 강조) */
-  const multiRow=o=>{if(!o.k)return `<div class="rowbtn lotpick lpnoid lpmiss" data-key="lpm:${esc(o.q)}"><span class="lp1"><b class="mono">${esc(o.q)}</b><span class="bad">못 찾음</span></span></div>`;
+  const multiRow=o=>{if(!o.k)return `<div class="rowbtn lotpick lpnoid lpmiss" data-key="lpm:${esc(o.q)}"><span class="lp1"><b class="mono">${esc(o.q)}</b><span class="bad">${esc(o.why||"못 찾음")}</span></span></div>`;
     const on=pick&&pick.k==="lot"&&pick.v===o.L.lot&&(o.k==="wid"?state.lotHw===o.v:!state.lotHw),a=o.a,eW=lotErrW(X,o.L);
     const go=o.k==="wid"?goWid(o.v,o.L):h(()=>setState({lotPick:{k:"lot",v:o.L.lot},lotHw:null,lotWid:null,lotAl:false,lotOv:false}));
     return `<button type="button" class="rowbtn lotpick${on?" on":""}" data-key="lpm:${esc(o.q)}" data-h="${go}" title="${esc(o.how+" 로 찾음"+(o.more?` · 같은 ${o.k==="wid"?"Wafer 가 든":"이름의"} 다른 LOT ${o.more}개(최근 것을 엽니다)`:""))}"><span class="lp1"><b class="mono">${esc(o.q)}</b><span class="lpa">→</span><span class="mono lpln">${esc(lotLabel(o.L)||"(이름 없음)")}</span>${o.more?`<span class="muted">외 ${o.more}</span>`:""}${lotErrB(eW,`이 LOT 의 스캔에서 Error 가 난 wafer ${eW}개(서로 다른 wafer · Test 스캔 제외)`)}</span>${a?`<span class="lp2"><span class="lpk">마지막 스캔:</span>${lotStgB(a.stg)}<b>${esc(a.dev)}</b><span class="num">· ${fmtT(a.t)}</span></span>`:""}</button>`;};
