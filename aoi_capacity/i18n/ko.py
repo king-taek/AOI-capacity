@@ -18,6 +18,8 @@ NAV_COLLECT = "수집"
 NAV_COLLECT_SUB = "지금 수집 · 결과 열기"
 NAV_LAST_COLLECT_FMT = "마지막 수집 {when}"
 NAV_LAST_COLLECT_NEVER = "아직 수집한 적 없음"
+NAV_PROBLEM_FMT = "문제 {n}대"                                     # 12/16 위 바 '장비 목록' 옆 배지 — 지난 수집에서 접근 못 한 장비 수
+NAV_PROBLEM_TIP_FMT = "지난 수집에서 접근 못 한 장비: {names}\n누르면 장비 목록으로 갑니다"
 
 # ── 공통 버튼 ──────────────────────────────────────────────────────────
 BTN_OK = "확인"
