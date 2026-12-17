@@ -1382,7 +1382,7 @@ def test_lot_search_list_never_scrolls_sideways(page_factory, tmp_path):
     try:
         pg.click('nav.nav button[data-fk="nav:lot"]')
         pg.wait_for_selector('main[data-key="view:lot"]')
-        for q in ["", "TB500", "LNGWAF", "AOI"]:
+        for q in ["", "TB500", "LNGWAF", "AOI", "LNGWAF00X LNGWAF09X NOPE"]:   # 마지막은 여러 개 찾기
             pg.fill('[data-in="lotQ"]', q)
             pg.wait_for_timeout(500)
             sw, cw = pg.eval_on_selector(".lotlist .lotscroll", "s => [s.scrollWidth, s.clientWidth]")
