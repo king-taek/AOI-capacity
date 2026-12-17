@@ -14,6 +14,9 @@ QLabel[role="logo"] { background: $accent; border-radius: 2px; }
 QPushButton[role="nav"] { background: transparent; color: $ink_3; border: none; border-radius: 7px; padding: 6px 13px; font-size: 13px; font-weight: 600; }
 QPushButton[role="nav"]:hover { background: $surface_2; color: $ink; }
 QPushButton[role="nav"][current="true"] { background: $accent_soft; color: $nav_on; }
+QPushButton[role="navBadge"] { background: $crit_soft; color: $crit_ink; border: none; border-radius: 9px; padding: 1px 8px; font-size: 11.5px; font-weight: 700; }
+QPushButton[role="navBadge"]:hover { text-decoration: underline; }
+QPushButton[role="navBadge"]:focus { border: 2px solid $nav_on; padding: 0px 6px; }
 QLabel[role="stamp"] { font-family: $font_mono; font-size: 12px; color: $ink_3; }
 QLabel[role="foot"] { font-size: 11.5px; color: $ink_3; }
 QLabel[role="eyebrow"] { font-size: 11px; font-weight: 700; color: $ink_3; letter-spacing: 0.5px; }
@@ -25,6 +28,13 @@ QLabel[role="sub"] { color: $ink_3; font-size: 13px; }
 QLabel[role="help"] { color: $ink_2; font-size: 13px; }
 QLabel[role="muted"] { color: $ink_3; font-size: 12.5px; }
 QLabel[role="mono"] { font-family: $font_mono; font-size: 12.5px; color: $ink_2; }
+/* 12/16 상태 요약 줄(개편안 B 발전판) — 제목 아래 한 줄. 접근 못 한 장비는 빨간 글자 단추(누르면 장비 목록) */
+QLabel[role="summary"] { color: $ink_2; font-size: 13px; }
+QLabel[role="summarySep"] { color: $line_2; font-size: 13px; }
+QLabel[role="summaryOk"] { color: $good_ink; font-size: 13px; }
+QPushButton[role="summaryBad"] { background: transparent; border: none; color: $crit_ink; padding: 0px 2px; font-size: 13px; font-weight: 600; }
+QPushButton[role="summaryBad"]:hover { text-decoration: underline; }
+QPushButton[role="summaryBad"]:focus { border: 2px solid $nav_on; border-radius: 4px; padding: 0px 0px; }
 
 /* 패널(HTML .panel) */
 QFrame[role="card"] { background: $surface; border: 1px solid $line; border-radius: 13px; }
@@ -34,6 +44,7 @@ QFrame[role="notice"] QLabel { color: $nav_on; }
 QFrame[role="outcome"] { background: $warn_soft; border: 1px solid $warn; border-radius: 10px; }
 QLabel[role="outcomeTitle"] { font-weight: 700; font-size: 13.5px; color: $warn_ink; }
 QLabel[role="outcomeBody"] { font-size: 13px; color: $ink_2; }
+QFrame[role="actbar"] { background: $surface; border: 1px solid $line; border-radius: 13px; }   /* 12/16 아래 고정 실행 줄 */
 QFrame[role="rule"] { background: $row; max-height: 1px; min-height: 1px; border: none; }
 
 /* 상황별 수집 카드 — 누르면 고른다. 고른 카드는 파란 테두리(HTML 비교 페이지의 .opt 와 같은 표현) */

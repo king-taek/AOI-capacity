@@ -25,9 +25,57 @@ def test_collector_reads_active_slot_from_the_waferinfo_it_already_opens(tmp_pat
 
 
 def test_kla_slot_from_header_then_folder_name():
-    assert kla._slot_no({"slot": "10", "dir_slot": 4}) == "10"
+    assert kla._slot_no({"slot": "10", "dir_slot": 10}) == "10"
+    assert kla._slot_no({"slot": "10", "dir_slot": None}) == "10"
     assert kla._slot_no({"slot": "", "dir_slot": 4}) == "4"
     assert kla._slot_no({"slot": "x"}) == ""
+
+
+def test_kla_slot_is_blank_when_header_and_folder_disagree():
+    """12/16 D125(결정 21 ④): `Slot N;` 과 Wafer 폴더 끝 번호가 둘 다 있는데 다르면 어느 쪽이 맞는지 모른다."""
+    assert kla._slot_no({"slot": "10", "dir_slot": 4}) == ""
+    assert kla._slot_no({"slot": "06", "dir_slot": 6}) == "6"
+
+
+def test_ocr_misreads_of_one_or_two_characters_still_count_as_the_same_wafer():
+    """12/16 D125(결정 21 ①) 현택: "OCR기계가 한두글자 잘못읽을수도 있어" — 두 글자까지는 같은 Wafer, 세 글자부터 다른 Wafer."""
+    assert collect.ids_close("K625407-01B0", "K625407-01B0") and collect.ids_close("", "K625407-01B0")
+    assert collect.ids_close("K625407-O1B0", "K625407-01B0")                      # 0 ↔ O 한 글자
+    assert collect.ids_close("K625401-O1B0", "K625407-01B0")                      # 두 글자
+    assert not collect.ids_close("K625401-O1BX", "K625407-01B0")                  # 세 글자
+    assert collect.ids_close("k625407 01b0", "K625407-01B0")                      # 대소문자 · 기호는 보지 않는다
+    assert not collect.ids_close("W01", "W02")                                    # 6자 미만은 글자 그대로 같아야
+
+
+def test_slot_only_for_strict_or_unknown_batch_time():
+    a = {"UseWaferID": "K625407-01B0", "UseLot": "KLK-3D"}
+    assert collect.slot_usable(a, "K625407-01B0", "KLK-3D", "STRICT_IN_BATCH")
+    assert collect.slot_usable(a, "K625407-01B0", "KLK-3D", "UNKNOWN_BATCH")
+    assert not collect.slot_usable(a, "K625407-01B0", "KLK-3D", "TOLERANCE_ONLY")   # 같은 INI 를 가리킨 이웃 Report
+    assert not collect.slot_usable(a, "X999999-99Z9", "KLK-3D", "STRICT_IN_BATCH")
+    assert not collect.slot_usable(a, "K625407-01B0", "ABC-9Z", "STRICT_IN_BATCH")
+
+
+def test_collector_skips_the_slot_when_the_ini_is_another_wafers(tmp_path, fake_nas):
+    nas, csv_path = fake_nas
+    ini = _wafer_dir(nas) / "WaferInfo.ini"
+    t = ini.read_text(encoding="utf-8").replace("Operator=MAINT\n", "Operator=MAINT\nActiveSlot=06\n")
+    ini.write_text(t.replace("UseWaferID=K625407-01B0", "UseWaferID=K625407-O1B0"), encoding="utf-8")
+    [r] = _rows(tmp_path, csv_path)
+    assert r["slot_no"] == "6"                                                    # OCR 한 글자 — 그대로 쓴다
+    ini.write_text(t.replace("UseWaferID=K625407-01B0", "UseWaferID=Q999999-77ZZ"), encoding="utf-8")
+    [r] = _rows(tmp_path / "again", csv_path)
+    assert r["ini_match"] == "EXACT" and r["slot_no"] == ""                       # 다른 Wafer 의 INI
+
+
+def test_cache_rederive_drops_slots_of_rows_outside_the_batch():
+    r = {"status": "PASS", "lot": "L1", "ini_match": "EXACT", "slot_no": "4", "wafer_start_time": "09/18/2026 01:00:00",
+         "wafer_end_time": "09/18/2026 01:10:00", "batch_start": "09/18/2026 01:00:30", "batch_end": "09/18/2026 02:00:00"}
+    ok = dict(r, slot_no="5", batch_start="09/18/2026 00:50:00")
+    cache = {"reports": {"k": {"rows": [r, ok]}}}
+    collect._rederive_rows(cache)
+    rows = cache["reports"]["k"]["rows"]
+    assert [x.get("slot_no") for x in rows if not x.get("kind")] == ["", "5"]
 
 
 def _slot_rows():
