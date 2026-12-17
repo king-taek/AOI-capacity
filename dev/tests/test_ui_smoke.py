@@ -733,3 +733,19 @@ def test_nav_problem_badge_follows_the_status_summary(window, styled_qapp):
     window._on_collect_done(window._collect_token, CollectResult(rows=1, devices=1, reports_read=1, dev_meta=[{"name": "AOI-1"}]))
     _pump(styled_qapp)
     assert nav.problem_text() == "" and nav._problem.isHidden()
+
+
+def test_run_bar_stays_at_the_bottom_outside_the_scroll(window, styled_qapp):
+    """12/16 아래 고정 실행 줄(개편안 B 발전판): 계획 · 상태 · 중지 · 지금 수집 이 스크롤 영역 밖 화면 아래에 있어
+    아래 구역을 펼치고 내려가도 보인다."""
+    window.nav.set_current("collect")
+    page = window.collect_page
+    _pump(styled_qapp)
+    bar = page._runbar
+    for w in (page._plan, page._status, page._b_stop, page._b_run, page._b_done_open, page._resume):
+        assert bar.isAncestorOf(w)
+    assert not page._scroll.widget().isAncestorOf(page._b_run)
+    page._scroll.verticalScrollBar().setValue(page._scroll.verticalScrollBar().maximum())
+    _pump(styled_qapp)
+    assert page._b_run.isVisible() and bar.geometry().bottom() <= page.height()
+    assert bar.geometry().top() >= page._scroll.geometry().bottom()
