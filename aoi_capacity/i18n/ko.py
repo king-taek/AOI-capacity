@@ -215,6 +215,7 @@ PROGRESS_STATE_ACTIVE = "진행 중"
 PROGRESS_STATE_DONE = "완료"
 PROGRESS_STATE_STOPPED = "중지"
 PROGRESS_STATE_FAILED = "실패"
+PROGRESS_NOT_STARTED = "단계를 시작하기 전에 멈췄습니다"
 PROGRESS_DEVICES_LOCKED_TIP = "수집하는 동안에는 장비 목록을 고칠 수 없습니다"
 
 # 로딩창

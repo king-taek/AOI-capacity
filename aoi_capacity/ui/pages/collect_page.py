@@ -462,11 +462,13 @@ class ProgressPanel(QFrame):
         if how == "done":
             self._step = len(self._rows)
             self._paint()
+        elif self._step < 0:
+            # 첫 단계 글자가 오기 전(설정 확인·NAS 보호 검사)에 멈춤 — 어느 단계도 시작 안 했으니 전부 대기로 둔다
+            self._paint()
         else:
-            self._step = max(0, self._step)
             self._paint("stopped" if how == "stopped" else "failed")
         self._count.setText("")
-        self._elide(self._phase, "")
+        self._elide(self._phase, K.PROGRESS_NOT_STARTED if how != "done" and self._step < 0 else "")
         self._elide(self._detail, "")
 
 

@@ -815,5 +815,8 @@ def test_progress_table_follows_phases_and_marks_where_it_stopped(window, styled
     page.progress(0, 0, K.COLLECT_PHASE_WRITE)
     page.progress_finish("failed")
     assert pg.states() == ["done"] * 5 + ["failed"]
+    page.progress_start()                                      # 첫 단계 글자 전(설정 · NAS 검사)에 실패 — 어느 단계도 실패로 칠하지 않는다
+    page.progress_finish("failed")
+    assert pg.states() == ["wait"] * 6 and pg.phase_text() == K.PROGRESS_NOT_STARTED
     page._cards["normal"].picked.emit("normal")                # 사람이 고르면 지난 표는 접힌다
     assert pg.isHidden()
