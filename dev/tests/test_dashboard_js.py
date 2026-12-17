@@ -1569,6 +1569,8 @@ def test_lot_multi_search_one_line_per_word_and_falls_back_for_one_name():
     assert "여러 개 찾기" not in _lot_screen(allr, lotQ="OTH UNKNOWN")    # 띄어쓰기만이면 한 이름일 수 있어 지금 검색 그대로
     kla = _lot_screen(allr, lotQ=f"{ids[0]} OTH", lotMk="kla")      # LOT 은 위 종류(Camtek · KLA)를 따르고 Wafer 는 종류와 상관없이
     assert 'data-key="lpm:OTH"><span class="lp1"><b class="mono">OTH</b><span class="bad">KLA 스캔 없음</span>' in kla
+    g5 = _lot_screen(allr, lotQ=f"{ids[0]} OTH", lotMk="g5")
+    assert '<span class="bad">Gen5 스캔 없음</span>' in g5
     assert f'<button type="button" class="rowbtn lotpick" data-key="lpm:{ids[0]}"' in kla and "여러 개 찾기 2개 · 찾음 1" in kla
 
 
