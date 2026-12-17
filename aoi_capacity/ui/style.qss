@@ -48,12 +48,13 @@ QFrame[role="actbar"] { background: $surface; border: 1px solid $line; border-ra
 QFrame[role="rule"] { background: $row; max-height: 1px; min-height: 1px; border: none; }
 
 /* 상황별 수집 카드 — 누르면 고른다. 고른 카드는 파란 테두리(HTML 비교 페이지의 .opt 와 같은 표현) */
-QFrame[role="mode"] { background: $surface; border: 2px solid $line; border-radius: 12px; }
-QFrame[role="mode"]:hover { border-color: $accent_2; }
-QFrame[role="mode"][selected="true"] { border-color: $accent; background: $surface; }
-QFrame[role="mode"][enabled="false"] { background: $surface_2; }
+QFrame[role="modeList"] { background: transparent; border: none; border-top: 1px solid $line; }
+QFrame[role="mode"] { background: transparent; border: none; border-bottom: 1px solid $line; border-radius: 0; }
+QFrame[role="mode"]:hover { background: $surface_2; }
+QFrame[role="mode"][selected="true"] { background: $accent_soft; border: 1px solid $accent_2; border-radius: 8px; }
+QFrame[role="mode"][enabled="false"] { background: transparent; }
 QFrame[role="mode"] QLabel[role="modeTitle"] { font-size: 14px; font-weight: 700; }
-QFrame[role="mode"]:focus { border-color: $nav_on; background: $accent_soft; }
+QFrame[role="mode"]:focus { border: 1px solid $nav_on; border-radius: 8px; }
 QFrame[role="mode"][enabled="false"] QLabel[role="modeTitle"] { color: $prev; }
 QFrame[role="mode"][enabled="false"] QLabel[role="modeWhen"] { color: $prev; }
 QFrame[role="mode"] QLabel[role="modeWhen"] { color: $ink_2; font-size: 12.5px; }

@@ -220,8 +220,10 @@ def eta_text(sec, rough: bool = False) -> str:
 
 
 class ModeCard(QFrame):
-    """상황 카드 하나 — 누르면(또는 Space/Enter) 고른다. 고른 카드는 파란 테두리와 채운 점.
-    10/24: 제목 · 한 줄('이럴 때')만 보이고 '무엇을 하나' 는 마우스를 올리면(툴팁) — 화면의 글자를 줄였다(사용자: 글자가 너무 많다)."""
+    """수집 방법 한 줄 — 누르면(또는 Space/Enter) 고른다. 고른 줄은 채운 점과 옅은 바탕.
+    10/24: 제목 · 한 줄('이럴 때')만 보이고 '무엇을 하나' 는 마우스를 올리면(툴팁) — 화면의 글자를 줄였다(사용자: 글자가 너무 많다).
+    12/17 개편안 B 발전판 '수집 방법 한 줄 목록': 2×2 카드 대신 다섯 줄 목록. 제목 옆에 '이럴 때', 오른쪽에 배지.
+    고른 줄만 아래에 '무엇을 하나' 와 입력칸(시작일 · 최근 며칠 · 기간)이 펼쳐진다."""
     picked = pyqtSignal(str)
 
     def __init__(self, key: str, title: str, when: str, what: str, parent: QWidget):
@@ -234,29 +236,35 @@ class ModeCard(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)     # 11/25: 포커스 테두리는 키보드로 왔을 때만(누르면 '고름' 테두리만)
         self.setAccessibleName(title)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 11, 14, 11)
-        lay.setSpacing(4)
+        lay.setContentsMargins(12, 11, 12, 11)
+        lay.setSpacing(6)
         top = QHBoxLayout()
-        top.setSpacing(8)
+        top.setSpacing(10)
         self._dot = _label("", "dot", self)
         self._dot.setFixedSize(14, 14)
         self._title = _label(title, "modeTitle", self)
-        top.addWidget(self._dot)
-        top.addWidget(self._title)
-        top.addStretch(1)
+        self._when = _label(when, "modeWhen", self, wrap=True)
+        self._when.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        top.addWidget(self._dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(self._title, 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(self._when, 1, Qt.AlignmentFlag.AlignVCenter)
         self._badges = QHBoxLayout()
         self._badges.setSpacing(5)
         top.addLayout(self._badges)
         lay.addLayout(top)
-        self._when = _label(when, "modeWhen", self, wrap=True)
-        self._when.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        self._when.setContentsMargins(22, 0, 0, 0)
-        lay.addWidget(self._when)
+        self._detail = QWidget(self)                    # 고른 줄에서만 보임 — '무엇을 하나' + 입력칸
+        dl = QVBoxLayout(self._detail)
+        dl.setContentsMargins(24, 0, 0, 2)
+        dl.setSpacing(8)
+        self._what_lbl = _label(what, "modeWhat", self._detail, wrap=True)
+        self._what_lbl.setVisible(bool(what))
+        dl.addWidget(self._what_lbl)
         self.extra = QHBoxLayout()
         self.extra.setSpacing(6)
-        self.extra.setContentsMargins(22, 2, 0, 0)
-        lay.addLayout(self.extra)
-        lay.addStretch(1)                               # 격자에서 카드 높이가 맞춰질 때 글자는 위에 모여 있게
+        self.extra.setContentsMargins(0, 0, 0, 0)
+        dl.addLayout(self.extra)
+        self._detail.hide()
+        lay.addWidget(self._detail)
         self._what = what
         self._why = ""
         self._enabled = True
@@ -273,6 +281,8 @@ class ModeCard(QFrame):
             self._when.setText(when)
         if what is not None:
             self._what = what
+            self._what_lbl.setText(what)
+            self._what_lbl.setVisible(bool(what))
             self._apply_tip()
 
     def title(self) -> str:
@@ -295,6 +305,7 @@ class ModeCard(QFrame):
     def set_selected(self, on: bool) -> None:
         self.setProperty("selected", "true" if on else "false")
         self._dot.setProperty("on", "true" if on else "false")
+        self._detail.setVisible(on)
         _repolish(self)
         _repolish(self._dot)
 
@@ -314,6 +325,10 @@ class ModeCard(QFrame):
 
     def available(self) -> bool:
         return self._enabled
+
+    def detail_shown(self) -> bool:
+        """고른 줄이면 '무엇을 하나' 와 입력칸이 펼쳐져 있다."""
+        return not self._detail.isHidden()
 
     def mouseReleaseEvent(self, ev):  # noqa: N802
         if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(ev.pos()) and self._enabled:
@@ -479,23 +494,31 @@ class CollectPage(QWidget):
         # ── 배포 경로 시험(10/30 임시 — 새 공유 폴더 시험이 끝나면 지운다) ──
 
         # ── ① 수집 ──
+        # 12/17 개편안 B 발전판 '수집 방법 한 줄 목록': 평소 수집 카드 + 접힌 '다른 수집 방법' 2×2 격자 대신
+        # 다섯 방법을 한 목록에 한 줄씩. 처음 수집 전에는 잠긴 줄의 이유를 제목 옆에 적는다(11/25 QT-12 그대로).
         pick, pl = _card(body)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        head.addWidget(_label(K.COLLECT_MODES_TITLE, "cardTitle", pick))
+        self._mode_note = _label("", "muted", pick)
+        self._mode_note.hide()
+        head.addWidget(self._mode_note)
+        head.addStretch(1)
+        pl.addLayout(head)
         self._cards: Dict[str, ModeCard] = {}
         self._cards["normal"] = ModeCard("normal", K.MODE_NORMAL_TITLE, K.MODE_NORMAL_WHEN, K.MODE_NORMAL_WHAT, pick)
-        pl.addWidget(self._cards["normal"])
-        trouble = QWidget(pick)
-        grid = QGridLayout(trouble)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
+        modes = QFrame(pick)
+        modes.setProperty("role", "modeList")
+        ml = QVBoxLayout(modes)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(0)
         self._cards["backfill"] = ModeCard("backfill", K.MODE_BACKFILL_TITLE, K.MODE_BACKFILL_WHEN, "", pick)
         self._cards["refresh"] = ModeCard("refresh", K.MODE_REFRESH_TITLE, K.MODE_REFRESH_WHEN, K.MODE_REFRESH_WHAT, pick)
         self._cards["recover"] = ModeCard("recover", K.MODE_RECOVER_TITLE, K.MODE_RECOVER_WHEN, K.MODE_RECOVER_WHAT, pick)
         self._cards["range"] = ModeCard("range", K.MODE_RANGE_TITLE, K.MODE_RANGE_WHEN, K.MODE_RANGE_WHAT, pick)
-        for i, key in enumerate(("backfill", "refresh", "recover", "range")):
-            grid.addWidget(self._cards[key], i // 2, i % 2)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        for key in MODES:
+            ml.addWidget(self._cards[key])
+        pl.addWidget(modes)
         # 카드 안 입력 — 빠진 날의 시작일(10/22) · 최근 며칠 · 다시 읽을 기간(10/5)
         self._b_from = _date_edit(self._cards["backfill"], today.addDays(-int(p.backfill_days or 30)))
         self._b_from.setMaximumDate(today)
@@ -519,8 +542,6 @@ class CollectPage(QWidget):
         rx.addWidget(_label("~", "muted", self._cards["range"]))
         rx.addWidget(self._r_to)
         rx.addStretch(1)
-        self._trouble = Collapsible(K.COLLECT_SEC_TROUBLE, trouble, pick)
-        pl.addWidget(self._trouble)
         self._cards["normal"].set_badges([(K.MODE_BADGE_REC, "rec")])
         for k in ("backfill", "refresh", "recover", "range"):
             self._cards[k].set_badges([(K.MODE_BADGE_MEDIUM, "slow")])
@@ -1180,7 +1201,8 @@ class CollectPage(QWidget):
             self._first_run = first
             for k in ("backfill", "refresh", "recover", "range"):
                 self._cards[k].set_available(not first, K.MODE_DISABLED_FIRST)
-        self._trouble.set_note(K.COLLECT_TROUBLE_LOCKED if first else "")      # 11/25 QT-12: 왜 못 누르는지 — 마우스를 올리지 않아도 보이게
+        self._mode_note.setText(K.COLLECT_TROUBLE_LOCKED if first else "")     # 11/25 QT-12: 왜 못 누르는지 — 마우스를 올리지 않아도 보이게
+        self._mode_note.setVisible(first)
         n = self._cards["normal"]
         if first:
             n.set_texts(title=K.MODE_FIRST_TITLE, when=K.MODE_FIRST_WHEN, what=K.MODE_FIRST_WHAT_FMT.format(days=plan.backfill_days))
