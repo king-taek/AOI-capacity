@@ -209,7 +209,7 @@ def test_mode_cards_pick_one_situation_and_map_to_worker_options(window, styled_
     assert page.mode() == "normal" and page.options() == (False, False, False)
     assert page._cards["normal"].title() == i18n.KO.MODE_FIRST_TITLE            # 아직 캐시가 없다
     assert not page._cards["backfill"].available()
-    assert page._trouble.note() == i18n.KO.COLLECT_TROUBLE_LOCKED                # 11/25: 왜 못 누르는지 머리에 바로 보인다
+    assert page._mode_note.text() == i18n.KO.COLLECT_TROUBLE_LOCKED and not page._mode_note.isHidden()   # 11/25: 왜 못 누르는지 머리에 바로 보인다
     assert "rebuild" not in page._cards                                         # 11/25: '전체 다시 만들기' 카드는 없앴다(CLI --rebuild-all 만)
     page._pick("backfill")
     assert page.mode() == "normal"                                              # 잠긴 카드는 고를 수 없다
@@ -220,7 +220,7 @@ def test_mode_cards_pick_one_situation_and_map_to_worker_options(window, styled_
     page.wait_for_plan()
     _pump(styled_qapp, 0.3)
     assert page._cards["backfill"].available() and page._cards["normal"].title() == i18n.KO.MODE_NORMAL_TITLE
-    assert page._trouble.note() == ""
+    assert page._mode_note.text() == "" and page._mode_note.isHidden()
     for key, args in (("backfill", (False, True, False)), ("recover", (False, False, True))):
         page._pick(key)
         assert page.options() == args and page._cards[key].property("selected") == "true"
@@ -749,3 +749,28 @@ def test_run_bar_stays_at_the_bottom_outside_the_scroll(window, styled_qapp):
     _pump(styled_qapp)
     assert page._b_run.isVisible() and bar.geometry().bottom() <= page.height()
     assert bar.geometry().top() >= page._scroll.geometry().bottom()
+
+
+def test_mode_list_shows_five_rows_and_opens_only_the_picked_one(window, styled_qapp):
+    """12/17 수집 방법 한 줄 목록: 다섯 방법이 한 목록에 위에서부터 한 줄씩(2×2 격자 · 접기 없음).
+    고른 줄만 '무엇을 하나' 와 입력칸이 펼쳐지고, 다른 줄을 고르면 앞 줄은 접힌다."""
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    window.nav.set_current("collect")
+    page = window.collect_page
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    rows = [page._cards[k] for k in cp.MODES]
+    assert len({id(r.parentWidget()) for r in rows}) == 1                       # 한 목록 안
+    ys = [r.geometry().y() for r in rows]
+    assert ys == sorted(ys) and len(set(ys)) == len(ys)                         # 위에서부터 한 줄씩
+    assert len({r.geometry().x() for r in rows}) == 1                           # 옆으로 나란히 놓인 칸이 없다
+    assert page._cards["normal"].detail_shown()
+    assert not any(page._cards[k].detail_shown() for k in cp.MODES if k != "normal")
+    assert not page._r_from.isVisibleTo(page)                                   # 고르기 전에는 기간 칸이 안 보인다
+    page._cards["range"].set_available(True)
+    page._pick("range")
+    _pump(styled_qapp)
+    assert page._cards["range"].detail_shown() and not page._cards["normal"].detail_shown()
+    assert page._r_from.isVisibleTo(page)
+    page._pick("normal")

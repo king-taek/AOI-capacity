@@ -97,7 +97,7 @@ SUMMARY_UNREACHABLE_FMT = "접근 못 한 장비 {n}대"
 SUMMARY_UNREACHABLE_NONE = "모든 장비 접근함"
 SUMMARY_UNREACHABLE_TIP_FMT = "{names}\n누르면 장비 목록으로 갑니다"
 # 상황별 수집 카드(9/23 — "어떤 상황에 어떤 옵션을 눌러야 하는지 직관적으로"): 제목 · 이럴 때 · 무엇을 하나 · 걸리는 시간
-COLLECT_SEC_TROUBLE = "다른 수집 방법"
+COLLECT_MODES_TITLE = "수집 방법"                                    # 12/17 수집 방법 한 줄 목록의 머리(예전 접힌 '다른 수집 방법' 은 없앰)
 COLLECT_SEC_HTML = "결과 파일만 다시 만들기"
 COLLECT_SEC_DEV = "조사 도구"
 COLLECT_SEC_SETTINGS = "설정"
