@@ -60,6 +60,7 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
     ③ 날짜는 **한국식**(`12/16` · `12월 16일`, 영어 월 이름 금지 — 원문 파일명 · Report 값은 그대로) ④ **색만으로 구분하지 않는다**(글자 · 모양을 같이)
     ⑤ 숫자에는 **읽는 기준**(단위 · 목표 · 평균 중 하나)을 붙인다 — 단 전 기간 대비(전주 · 전월 · 전일)는 두지 않는다(사용자 확정).
     지금 화면에 이 기준을 어긴 곳이 남아 있다 — 고치는 김에 줄이고, 새로 늘리지 않는다.
+    점검: `test_screen_standard_browser.py`(탭마다 ①② 를 세어 CI 요약에 경고만) · `test_template_tokens.py`(직접 쓴 색 · 새 글자 크기가 늘면 실패 — 색은 `:root` 이름 `var(--…)`) · PR 탭 캡처 전후는 CI `screen-capture` 묶음(`dev/tools/screen_capture.py`).
 13. **실패를 조용히 넘기지 않는다**(12/16, RC3). 막지 않고 이어 가야 하는 실패는 `except …: pass` 대신 `utils/soft_fail.soft_fail("위치", e)` — app.log WARNING + 수집 결과 알림 '막지 않고 넘긴 문제 n건'. 가드 `test_soft_fail.py`(새 `except: pass` 는 기준표를 같이 고쳐야 통과).
 
 ## 빌드 · 업데이트
