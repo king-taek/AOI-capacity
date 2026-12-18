@@ -8,7 +8,7 @@ Camtek AOI 장비의 NAS `Report/*_BatchReport.htm` 과 `Scanresult/.../WaferInf
 | **수집 프로그램** (PyQt6, `run_aoi.bat`) | NAS 를 읽어 결과 HTML 한 장을 만듭니다. 수집 · 장비 목록 · 설정 화면만 있습니다. |
 | **결과 화면** (`AOI_capacity.html`) | **파일을 더블클릭하면** 브라우저에서 열립니다. 수집 프로그램이 꺼져 있어도 조회·정렬·필터·클릭이 됩니다. |
 
-> 개발 진척도·확정된 결정·남은 일은 [`진행상황.md`](진행상황.md) 에 있습니다(커밋마다 갱신). 작업 규칙은 [`CLAUDE.md`](CLAUDE.md).
+> 개발 진척도·확정된 결정·남은 일은 [`진행상황.md`](진행상황.md) 에, 최근 작업 기록은 PR 마다 [`docs/작업기록/`](docs/작업기록/) 에 있습니다. 작업 규칙은 [`CLAUDE.md`](CLAUDE.md).
 
 결과 HTML 한 장에 데이터·스타일·스크립트가 모두 들어 있어 **인터넷도 로컬 서버도 필요 없습니다**(외부 요청 0).
 데이터는 그 HTML 안에 박혀 있습니다 — 옆의 파일을 읽어오는 게 아닙니다(`file://` 페이지는 브라우저가 `fetch` 를 막습니다).
@@ -199,7 +199,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q -m browser              # Playwrig
 빌드(Windows + 인터넷):
 
 ```
-python scripts\build.py portable        # run_aoi.bat + python 런타임 · 라이브러리 + app\  (dist\AOI_Capacity)
+python scripts\build.py                 # 번호 1 = 배포 폴더(run_aoi.bat + python 런타임 · 라이브러리 + app\, dist\AOI_Capacity) · 2 = 검증만
 python scripts\make_release_zip.py
 ```
 

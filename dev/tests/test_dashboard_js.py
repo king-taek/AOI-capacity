@@ -929,6 +929,17 @@ def test_lot_tab_wafer_search_counts_before_cut_and_wafer_mode_shows_results():
     assert ">Max</i>" in full and "건너뜀·중단" in full and "스캔 안 함" in full
 
 
+def test_lot_tab_names_zero_lots_as_missing_name_in_both_rows():
+    """12/16(UI 점검 11 · PR 31 리뷰): LOT 칸이 "0" 뿐인 Report(AutoCycle · SETUP_0)는 묶인 LOT 줄도, Wafer ID 가 없어 묶지 않은 줄도
+    '(LOT 이름 없음)' — 검색 낱말은 그대로라 '0' 으로 찾힌다."""
+    rows = [w("AOI-1", f"ZRO{i:06d}X", "00:10", "00:20", lot="0", report="a.htm") for i in range(3)] + \
+           [w("AOI-2", "SLOT10", "01:10", "01:20", lot="0", report="b.htm")]
+    lst = _lot_screen(rows, lotQ="0")
+    assert '<b class="mono">(LOT 이름 없음)</b>' in lst and "lpnoid" in lst
+    noid = lst.split("lpnoid")[1].split("</div>")[0]
+    assert "(LOT 이름 없음)" in noid and '<b class="mono">0</b>' not in lst
+
+
 def test_lot_tab_ignores_slot_ids_and_parses_kla_names():
     """SLOT10 같은 자리표시는 Wafer ID 가 아니다(길이가 6이어도). KLA 'TB500.INT764@6322' 는 Lot 이름 TB500.INT764 + 공정 코드 6322."""
     rows = [w("AOI-1", "SLOT10", "00:10", "00:20", lot="A-1", report="a.htm"),

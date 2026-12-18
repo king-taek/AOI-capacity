@@ -16,6 +16,7 @@ import glob
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -1183,13 +1184,161 @@ def test_param_tab_unpacks_a_job_on_demand_and_marks_differing_cells(page_factor
     pg.get_by_role("menuitem", name="파라미터").click()
     pg.wait_for_selector("table.ptab")
     assert pg.locator(".ptab td.dif").all_inner_texts() == ["9"]                       # Threshold — AOI-7 만 다름
+    pg.locator('button[data-fk="prm:only"]').click()                                    # 12/12: 열이 둘 이상이면 '다른 줄만' 이 처음부터 켜짐 → 끄고 모든 줄
+    pg.wait_for_selector('.ptab td.pk:has-text("CleanReferenceEvery")')
     body = pg.locator('main[data-key="view:param"]').inner_text()
     assert "Lot" in body and "Wafer" in body and "um" in body                          # CR/AF 는 글자, 단위 칸
     assert pg.locator('tbody.pgb:has-text("광학") tr:not(.pgr)').count() == 0       # 장비 고유 그룹은 접힌 채(11/25: 그룹마다 표 → 한 표 + 그룹 머리 줄)
     assert pg.locator("table.ptab").count() == 1                                       # 한 표라 장비 열이 그룹마다 같은 자리
     xs = pg.evaluate("[...document.querySelectorAll('table.ptab tbody')].filter(b => b.rows.length > 2).map(b => [...b.rows].find(r => r.cells.length > 3).cells[3].getBoundingClientRect().x)")
     assert len(set(round(x) for x in xs)) == 1
-    assert "조회 기간과 무관" in body and pg.locator(".rangebar.dim").count() == 1      # 이 탭은 파일 끝날 기준 최신 — 조회 기간 줄은 회색
+    assert "까지 수집한 스캔" in body and pg.locator(".rangebar.dim").count() == 1      # 이 탭은 파일 끝날까지 수집한 스캔 — 조회 기간 줄은 회색
+    assert not errors and not requests
+    ctx.close()
+
+
+def _param_demo_page(page_factory, tmp_path):
+    """합성 데이터(dev/tools/param_demo.py — 장비 8 · Job 5 · LOT 수백) 로 파라미터 탭만 연다."""
+    sys.path.insert(0, str(ROOT / "dev" / "tools"))
+    import param_demo
+    out = param_demo.write(tmp_path / "prm_demo.html")
+    ctx = page_factory.new_context(viewport={"width": 1440, "height": 950})
+    pg = ctx.new_page()
+    errors, requests = [], []
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("request", lambda r: requests.append(r.url) if not r.url.startswith(("file:", "data:", "blob:")) else None)
+    pg.goto(out.as_uri())
+    pg.wait_for_selector("table.ptab")
+    return ctx, pg, errors, requests
+
+
+def test_param_pick_one_device_folder_then_lots(page_factory, tmp_path):
+    """12/16 비교 대상 'LOT별 비교': 장비 → Scanresult 폴더 → Job(많이 돈 순, 처음엔 맨 앞) → LOT 여러 개 → 그 LOT 들만 열로."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    assert pg.locator(".ptab th.pdv").count() == 4                                   # 처음: '장비별 비교' — 가장 최근 Job 의 장비별 최신
+    assert pg.locator('[data-key="prm:mode"] button').all_inner_texts()[:2] == ["장비별 비교", "LOT별 비교"]
+    pg.locator('button[data-fk="seg:LOT별 비교"]').click()
+    pg.locator('button[data-fk="prmD:dev:AOI-21"]').click()
+    chips = pg.locator('[data-key="prmD:sr"] .chipb').all_inner_texts()
+    assert any("Scanresult (지금 폴더)" in c for c in chips) and any("Back up" in c for c in chips)
+    assert pg.locator('[data-key="prmD:dj"] .chipb.on').count() == 1 and "모든 Job" not in pg.locator('[data-key="prmD:dj"] .chipb.on').inner_text()
+    pg.locator('[data-key="prmD:sr"] .chipb', has_text="Back up").click()
+    lots = pg.locator(".lotscroll .pscan")
+    assert lots.count() > 2 and pg.locator(".lotscroll .pscan .pbk").count() == lots.count()   # 백업 폴더 것만
+    lots.nth(0).click()
+    lots.nth(1).click()
+    pg.wait_for_selector(".ptab th.pdv >> nth=1")
+    heads = pg.locator(".ptab th.pdv").all_inner_texts()
+    assert len(heads) == 2 and all("AOI-21" in h and "백업" in h for h in heads)
+    assert pg.locator(".ptray .ptc").count() == 2                                    # 고른 열 줄은 모든 비교 대상에 있다
+    assert not errors and not requests
+    ctx.close()
+
+
+def test_param_add_any_scan_and_star_sets_the_base(page_factory, tmp_path):
+    """12/16 B 더하기: 어느 비교 대상에서든 '+ 스캔 더하기' 로 아무 스캔이나 더하고(지금 열은 그대로), ★ 로 기준 열을 바꾸면 노란 칸이 그 열 대비로."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    pg.locator('button[data-fk="seg:직접 고르기"]').click()                       # 직접 고르기는 지금 열을 그대로 가져간다
+    assert pg.locator(".ptray .ptc").count() == 4
+    pg.locator('button[data-fk="prm:clr"]').click()
+    pg.locator('input[data-in="prmFQ"]').fill("BUMP")
+    pg.wait_for_timeout(400)                                                        # 검색은 120ms 지연 후 다시 그린다
+    pg.locator('button[data-fk="prmF:latest"]').click()                           # 이 Job 장비별 최신 → 5대
+    pg.wait_for_selector(".ptab th.pdv >> nth=4")
+    assert pg.locator(".ptray .ptc").count() == 5
+    aoi14 = pg.locator(".ptab th.pdv").all_inner_texts()
+    i14 = next(i for i, t in enumerate(aoi14) if t.lstrip("☆★").startswith("AOI-14"))
+    assert "다름" in aoi14[i14]                                                  # AOI-14 만 Threshold 7 · LSL 36
+    pg.locator(".ptab th.pdv").nth(i14).locator("button.pstar").click()              # 열 머리 ☆ → AOI-14 를 기준으로
+    assert "★" in pg.locator(".ptab th.pdv").nth(i14).inner_text()
+    assert pg.locator(".ptab td.pbc").count() > 0 and pg.locator(".ptab td.dif").count() >= 4   # 나머지 장비 열이 노랑
+    pg.locator('button[data-fk="seg:장비별 비교"]').click()                       # 다른 대상으로 가면 열을 비우고 그 대상의 기본으로
+    pg.wait_for_selector(".pjd")
+    n0 = pg.locator(".ptab th.pdv").count()
+    pg.locator('button[data-fk="prm:add"]').click()                                # + 스캔 더하기 서랍
+    pg.locator('[data-key="prm:find"] .pscan').first.click()
+    pg.wait_for_function(f"document.querySelectorAll('.ptab th.pdv').length === {n0 + 1}")
+    assert not errors and not requests
+    ctx.close()
+
+
+def test_param_summary_counts_differing_keys_and_focuses_the_table(page_factory, tmp_path):
+    """12/16 C 요약: 표 위 '한눈에 보기' — 그룹 × 열 칸에 기준과 다른 키 수, 칸을 누르면 아래 표가 그 그룹 · 그 열만 짚는다."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    pg.locator('button[data-fk="seg:직접 고르기"]').click()
+    pg.locator('button[data-fk="prm:clr"]').click()
+    pg.locator('input[data-in="prmFQ"]').fill("BUMP")
+    pg.wait_for_timeout(400)
+    pg.locator('button[data-fk="prmF:latest"]').click()
+    pg.wait_for_selector(".phmt")
+    heads = pg.locator(".phmt thead th .phh").all_inner_texts()
+    assert len(heads) == 5
+    i14 = next(i for i, t in enumerate(heads) if t.startswith("AOI-14"))
+    tot = pg.locator(".phmt tr.phtot td").nth(1 + i14).locator(".phc")
+    assert "개" in tot.inner_text()
+    cell = pg.locator(".phmt tbody tr:not(.phtot):not(.phdev)").locator("td").filter(has=pg.locator("button.phc:not([disabled])")).first
+    cell.locator("button").click()
+    pg.wait_for_selector(".pfocus")
+    assert pg.locator(".ptab th.phi").count() == 1 and pg.locator("tbody.pgb").count() == 1   # 그 그룹 하나 · 그 열에 표시
+    pg.locator('button[data-fk="prm:focusx"]').click()
+    pg.wait_for_function("!document.querySelector('.pfocus')")
+    assert not errors and not requests
+    ctx.close()
+
+
+def test_param_job_mode_drops_a_device_or_swaps_in_an_older_scan(page_factory, tmp_path):
+    """12/12 1회차 검토: 장비별 비교에서도 세부 선택 — 장비 체크를 끄면 열이 빠지고, ▾ 로 그 장비의 옛 스캔으로 바꾼다. 열은 장비 순 그대로."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    n0 = pg.locator(".ptab th.pdv").count()
+    assert n0 >= 2 and pg.locator(".pjd").count() == n0
+    first = pg.locator(".pjd").first
+    dev = first.locator("b").first.inner_text()
+    first.locator("button.pjdb").click()                                             # 체크 끄기
+    pg.wait_for_function(f"document.querySelectorAll('.ptab th.pdv').length === {n0 - 1}")
+    first.locator("button.pjdb").click()                                             # 다시 켜기
+    pg.wait_for_function(f"document.querySelectorAll('.ptab th.pdv').length === {n0}")
+    assert pg.locator(".ptab th.pdv").first.inner_text().lstrip("☆★").startswith(dev)   # 다시 켠 장비도 제자리(장비 순)
+    first.locator("button.ptb").click()                                              # ▾ 옛 스캔 목록
+    olds = first.locator(".pjxb")
+    olds.nth(1).wait_for()
+    assert olds.count() >= 2
+    old_lot = olds.nth(1).locator(".mono").inner_text()
+    olds.nth(1).click()
+    pg.wait_for_function("document.querySelector('.pjd').innerText.includes('옛 스캔')")
+    assert pg.locator(".ptab th.pdv").count() == n0 and old_lot in pg.locator(".ptab thead").inner_text()
+    assert pg.locator(f'.ptab th.pdv:has-text("{dev}")').count() == 1 and "옛 스캔" in pg.locator(".ptab th.pdv").first.inner_text()
+    assert not errors and not requests
+    ctx.close()
+
+
+def test_param_lot_mode_lists_lots_scanned_twice_first(page_factory, tmp_path):
+    """12/12 1회차 검토: '같은 LOT' 은 두 번 이상 스캔한 LOT 만 먼저 — 고르면 그 LOT 을 돈 장비가 모두 열로."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    pg.locator('button[data-fk="seg:같은 LOT"]').click()
+    rows = pg.locator('[data-key="prmL:left"] .lotscroll .lotpick')
+    n2 = rows.count()
+    assert n2 >= 5 and all("2번" in t or "3번" in t for t in rows.all_inner_texts())
+    rows.first.click()
+    pg.wait_for_selector(".ptab th.pdv >> nth=1")
+    lot = rows.first.locator(".mono").inner_text()
+    heads = pg.locator(".ptab th.pdv").all_inner_texts()
+    assert len(heads) >= 2 and all(lot in h for h in heads) and len({h.split("\n")[0] for h in heads}) >= 2
+    pg.locator('button[data-fk="prmL:lotall"]').click()
+    pg.wait_for_function(f"document.querySelectorAll('[data-key=\"prmL:left\"] .lotscroll .lotpick').length > {n2}")
+    assert not errors and not requests
+    ctx.close()
+
+
+def test_param_history_mode_puts_each_setting_change_in_a_column(page_factory, tmp_path):
+    """12/16 '설정 이력': 장비 → Job(설정이 바뀐 Job 먼저) → 바뀐 지점마다 한 열, 기준은 직전 열."""
+    ctx, pg, errors, requests = _param_demo_page(page_factory, tmp_path)
+    pg.locator('button[data-fk="seg:설정 이력"]').click()
+    pg.locator('[data-key="prmD:dev"] .chipb').first.click()
+    jobs = pg.locator('[data-key="prmH:left"] .lotscroll .lotpick')
+    jobs.first.wait_for()
+    jobs.first.click()
+    pg.wait_for_selector(".ptab th.pdv")
+    assert "첫 열 값" in pg.locator(".ptab thead").inner_text() and "부터" in pg.locator(".ptab th.pdv").first.inner_text()
     assert not errors and not requests
     ctx.close()
 

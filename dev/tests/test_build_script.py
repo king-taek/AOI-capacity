@@ -161,3 +161,39 @@ def test_run_build_without_deps_with_fakes(tmp_path):
     assert len(calls) == 1 and "pip" in calls[0]                 # pip 자체 업그레이드만, 의존성 설치 없음
     ver = json.loads((out / "app" / "VERSION").read_text(encoding="utf-8"))
     assert set(ver) == {"sha", "branch", "repo"}
+
+
+# ── 12/18 현택: 'portable' 을 직접 치지 않고 번호로 고른다 ──
+def _answers(*vals):
+    it = iter(vals)
+    return lambda _prompt="": next(it)
+
+
+def test_no_argument_asks_by_number_and_runs_that_action(monkeypatch):
+    ran = []
+    monkeypatch.setitem(build._ACTIONS, "portable", lambda: ran.append("portable") or 0)
+    monkeypatch.setitem(build._ACTIONS, "verify", lambda: ran.append("verify") or 0)
+    assert build.main([], input_fn=_answers("1", "")) == 0
+    assert build.main([], input_fn=_answers("2", "")) == 0
+    assert ran == ["portable", "verify"]
+
+
+def test_prompt_accepts_name_and_cancels_on_enter_bad_input_or_no_console():
+    assert build.prompt_action(_answers("verify"), log=lambda *a: None) == "verify"
+    assert build.prompt_action(_answers(""), log=lambda *a: None) is None
+    assert build.prompt_action(_answers("9"), log=lambda *a: None) is None
+
+    def eof(_p=""):
+        raise EOFError
+    assert build.prompt_action(eof, log=lambda *a: None) is None
+
+
+def test_cancel_runs_nothing_and_argument_still_skips_the_question(monkeypatch):
+    ran = []
+    monkeypatch.setitem(build._ACTIONS, "portable", lambda: ran.append("portable") or 0)
+    assert build.main([], input_fn=_answers("")) == 0 and ran == []
+
+    def no_input(_p=""):
+        raise AssertionError("인자를 주면 묻지 않는다")
+    assert build.main(["portable"], input_fn=no_input) == 0 and ran == ["portable"]
+    assert build.main(["nope"], input_fn=no_input) == 2

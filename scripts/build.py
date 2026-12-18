@@ -1,7 +1,7 @@
 """build.py — 배포 폴더 빌드 스크립트 (Windows + 인터넷 환경에서 실행). coding 저장소의 `portable` 빌드와 같은 방식.
 
-    python scripts\\build.py portable   # python 런타임 + 라이브러리 + app\\ + 실행 bat 을 담은 폴더 하나(dist\\AOI_Capacity)
-    python scripts\\build.py verify     # 산출물 검증만
+    python scripts\\build.py           # 번호로 고른다: 1) 배포 폴더 만들기  2) 산출물 검증만
+    python scripts\\build.py portable  # 번호 묻지 않고 바로(자동화 · 테스트용)
 
 핵심: **exe 가 없다.** 회사 보안이 서명 없는 exe 를 지워서, 설치 루트의 ``run_aoi.bat`` 이 런처다(업데이트 교체 ·
 되돌리기 · 실행). 아이콘은 앱이 첫 실행 때 그 옆에 만드는 바로가기(``AOI Capacity.lnk``)가 가진다. 라이브러리는 번들에
@@ -212,13 +212,59 @@ _ACTIONS = {
 }
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+_MENU = [("portable", "배포 폴더 만들기 (python 런타임 + 라이브러리 + app + run_aoi.bat, dist\\AOI_Capacity)"),
+         ("verify", "만든 배포 폴더 검증만")]
+
+
+def prompt_action(input_fn: Callable = input, log: Callable = print) -> Optional[str]:
+    """인자 없이 실행하면 번호로 고르게 한다(현택 12/18 — 'portable' 을 직접 치지 않게, coding 저장소와 같은 방식).
+    입력을 받을 수 없거나 Enter 만 누르면 None(취소)."""
+    log("무엇을 할까요? 번호를 입력하세요 (취소: Enter)")
+    for i, (_name, desc) in enumerate(_MENU, start=1):
+        log(f"  {i}) {desc}")
+    try:
+        sel = str(input_fn(f"선택 [1-{len(_MENU)}]: ")).strip()
+    except (EOFError, OSError, RuntimeError):
+        return None
+    if not sel:
+        return None
+    if sel.isdigit() and 1 <= int(sel) <= len(_MENU):
+        return _MENU[int(sel) - 1][0]
+    if sel in _ACTIONS:                      # 이름을 직접 쳐도 받는다
+        return sel
+    log("잘못된 선택: " + sel)
+    return None
+
+
+def _pause(input_fn: Callable = input) -> None:
+    """더블클릭으로 연 창이 결과를 보기 전에 닫히지 않게."""
+    try:
+        input_fn("Enter 를 누르면 닫힙니다.")
+    except (EOFError, OSError, RuntimeError):
+        pass
+
+
+def main(argv: Optional[List[str]] = None, input_fn: Callable = input) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     os.chdir(REPO_ROOT)
-    if not argv or argv[0] not in _ACTIONS:
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    asked = not argv
+    if asked:
+        name = prompt_action(input_fn)
+        if name is None:
+            print("취소했습니다.")
+            return 0
+        argv = [name]
+    if argv[0] not in _ACTIONS:
+        print("알 수 없는 작업: " + argv[0])
         print(__doc__)
         return 2
-    return int(_ACTIONS[argv[0]]())
+    rc = int(_ACTIONS[argv[0]]())
+    if asked:
+        _pause(input_fn)
+    return rc
 
 
 if __name__ == "__main__":
