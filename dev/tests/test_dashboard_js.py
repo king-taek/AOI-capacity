@@ -952,7 +952,7 @@ def test_lot_tab_ignores_slot_ids_and_parses_kla_names():
 
 
 def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
-    """구분: 앞 시도가 PASS 가 아니면 재시도, PASS 였던 같은 검사는 재스캔(이름 바뀜 구분), 첫 검사 · 다른 Job 은 글자를 적지 않는다. Wafer × 검사는 늘 Wafer 마다 한 줄(10/24 '같은 이력 묶기' 삭제)."""
+    """구분: 앞 시도가 PASS 였던 같은 검사는 재스캔(이름 바뀜 구분), 앞 시도가 PASS 가 아니어도 재스캔(12/18 현택 — 재시도를 합침), 첫 검사 · 다른 Job 은 글자를 적지 않는다. Wafer × 검사는 늘 Wafer 마다 한 줄(10/24 '같은 이력 묶기' 삭제)."""
     ids = [f"GRP{i:06d}X" for i in range(4)]
     rows = [w("AOI-1", i, "00:10", "00:20", lot="DBM-1", report="a.htm", status="Alignment Error.") | {"recipe": "x20"} for i in ids] + \
            [w("AOI-1", i, "02:10", "02:20", lot="DBM-1", report="b.htm") | {"recipe": "x20"} for i in ids] + \
@@ -960,7 +960,9 @@ def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
     lst = _lot_screen(rows)
     (k,) = _lot_keys(lst)
     out = _lot_screen(rows, k)
-    assert "재시도" in out and "재스캔(이름 바뀜)" in out and "재검사" not in out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
+    tab = out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
+    assert "재스캔(이름 바뀜)" in tab and "재검사" not in tab and "재시도" not in tab                    # 12/18: 재시도 → 재스캔
+    assert ">재스캔</span>" in tab and "4 wafer" in tab and "같은 wafer 를 다시 스캔" not in tab      # 재스캔 카드가 Error 뒤 다시 스캔도 센다
     assert "첫 검사" not in out and "다른 Job" not in out and "한 장 = 한 줄" not in out      # 10/25: 첫 검사 · 다른 Job 은 적지 않는다
     assert "같은 이력" not in out and out.count('class="lw mono') == 4
 
@@ -1062,7 +1064,7 @@ def test_lot_tab_orders_attempts_by_batch_start_and_follows_the_model_rescan_key
          w("AOI-1", "DUPW01X1", "10:11", "10:13", lot="D37", report="b.htm", bs="10:08", be="10:40")]
     out = _lot_pick(a + b, "D37")
     first, second = out.split('class="lotatt"')[1:3]
-    assert "ALIGN_ERROR" in first and "10:00" in first and "10:08" in second and "재시도" in second
+    assert "ALIGN_ERROR" in first and "10:00" in first and "10:08" in second and "재스캔" in second and "재시도" not in second
     ids = [f"MSAA{i:02d}X1" for i in range(5)]
     rows = _att("AOI-1", ids, "01:00", lot="MS", report="a.htm", recipe="x20|x5") + _att("AOI-2", ids, "03:00", lot="MS", report="b.htm", recipe="x20")
     out = _lot_pick(rows, "MS")
