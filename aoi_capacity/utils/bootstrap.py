@@ -1,6 +1,6 @@
 """첫 실행 부트스트랩 — 배포 폴더의 의존성(requirements.txt) 설치 판단·실행.
 
-배포 폴더(`scripts/build.py portable`)는 라이브러리를 번들에 넣고 `.deps_installed` 표식(요구사항 지문)을 남긴다.
+배포 폴더(`scripts/build.py` 의 1번)는 라이브러리를 번들에 넣고 `.deps_installed` 표식(요구사항 지문)을 남긴다.
 표식이 없거나 지문이 다르면 '아직 설치 안 됨' 신호이고, `main.py` 가 PyQt6 를 import 하기 전에 `ensure_deps()` 를
 불러 pip 로 채운다(번들 없이 만든 폴더 · 손으로 지운 표식).
 
