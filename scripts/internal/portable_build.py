@@ -1,7 +1,7 @@
 """portable_build.py — 번들 런타임(python/) + 앱 소스(app/) 배치. ``scripts/build.py`` 가 부른다.
 
 레이아웃(설치 루트):  run_aoi.bat(런처) · run_aoi_debug.bat · run_collect.bat · python\\ · .deps_installed
-                    · app\\(aoi_capacity/ · main.py · requirements.txt · scripts/(실행 bat 사본) · VERSION)
+                    · app\\(aoi_capacity/ · main.py · requirements.txt · scripts/(업데이트와 같은 목록 — 실행 bat · build.py · internal/ …) · VERSION)
 exe 는 없다(회사 보안이 서명 없는 exe 를 지운다 — coding 저장소와 같은 방식). 아이콘 바로가기는 앱이 첫 실행 때 만든다.
 
 ``install_deps=False`` 는 라이브러리를 번들에 넣지 않는 빌드(테스트용) — 이때 ``.deps_installed`` 표식을 쓰지 않아
@@ -149,20 +149,36 @@ def _fetch_runtime(py_url: str, out: Path, log: Callable, fetch: Optional[Callab
 
 
 APP_SCRIPTS = ("run_aoi.bat", "run_aoi_debug.bat")   # app\\scripts\\ 사본 — 앱이 설치 루트의 bat 을 이것으로 맞춘다(shortcut.refresh_bats)
+_SCRIPTS_IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", "*.pyo")
+
+
+def app_script_names() -> List[str]:
+    """app\\scripts\\ 에 넣을 이름 — 자동 업데이트(``updater._UPDATE_KEEP_ONLY``)와 같은 목록(12/18).
+    그래야 처음 만든 배포 폴더에도 ``build.py`` · ``internal/`` 이 있고, 업데이트 전후 모양이 같다."""
+    try:
+        keep = _import_app_module("updater")._UPDATE_KEEP_ONLY["scripts"]
+    except Exception:  # noqa: BLE001 - updater 가 깨졌으면 최소한 실행 bat 만
+        keep = ()
+    return sorted(set(APP_SCRIPTS) | set(keep))
 
 
 def copy_app_tree(repo_root: Path, out: Path) -> Path:
-    """app/ = aoi_capacity/ + main.py + requirements.txt + scripts/(실행 bat 사본). 순수 파일 복사 — 테스트 대상."""
+    """app/ = aoi_capacity/ + main.py + requirements.txt + scripts/(업데이트가 담는 것과 같은 목록). 순수 파일 복사 — 테스트 대상."""
     app = out / "app"
     app.mkdir(parents=True, exist_ok=True)
     _copytree(repo_root / "aoi_capacity", app / "aoi_capacity")
     shutil.copy2(repo_root / "main.py", app / "main.py")
     shutil.copy2(repo_root / "requirements.txt", app / "requirements.txt")
     (app / "scripts").mkdir(exist_ok=True)
-    for name in APP_SCRIPTS:
+    for name in app_script_names():
         src = repo_root / "scripts" / name
-        if src.exists():
-            shutil.copy2(src, app / "scripts" / name)
+        dst = app / "scripts" / name
+        if src.is_dir():
+            if dst.exists():
+                shutil.rmtree(dst)
+            shutil.copytree(src, dst, ignore=_SCRIPTS_IGNORE)
+        elif src.exists():
+            shutil.copy2(src, dst)
     return app
 
 
