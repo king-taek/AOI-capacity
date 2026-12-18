@@ -202,6 +202,21 @@ PUBLISH_WHAT_LOT = "AOI LOT"   # 수집 창의 배포 이름은 바로가기 이
 PUBLISH_WHAT_FULL = "전체"
 COLLECT_PHASE_WRITE = "화면 만드는 중"
 COLLECT_PHASE_DONE = "완료"
+# 12/17 수집 진행 6단계 표(개편안 B 발전판) — 수집 중 덮개 대신 수집 화면 안에서 단계를 보여 준다(ui/progress_steps.py)
+PROGRESS_TITLE = "진행"
+PROGRESS_STEP_DEVICES = "장비 목록 확인"
+PROGRESS_STEP_FIND = "새 Report 찾기"
+PROGRESS_STEP_READ = "Report 읽기"
+PROGRESS_STEP_SAVE = "캐시 저장"
+PROGRESS_STEP_ROWS = "결과 정리"
+PROGRESS_STEP_WRITE = "화면 만들기"
+PROGRESS_STATE_WAIT = "대기"
+PROGRESS_STATE_ACTIVE = "진행 중"
+PROGRESS_STATE_DONE = "완료"
+PROGRESS_STATE_STOPPED = "중지"
+PROGRESS_STATE_FAILED = "실패"
+PROGRESS_NOT_STARTED = "단계를 시작하기 전에 멈췄습니다"
+PROGRESS_DEVICES_LOCKED_TIP = "수집하는 동안에는 장비 목록을 고칠 수 없습니다"
 
 # 로딩창
 LOADING_COLLECT_TITLE = "데이터 수집"

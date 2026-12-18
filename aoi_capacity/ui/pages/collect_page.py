@@ -28,6 +28,7 @@ from ...workers import failure_logs
 from ...workers import perf_test as perf_worker
 from ..widgets.buttons import make_button, set_role
 from ..widgets.collapsible import Collapsible
+from .. import progress_steps
 from ..widgets.inputs import NoWheelDateEdit as QDateEdit, NoWheelSpinBox as QSpinBox
 from .settings_page import SettingsPage
 
@@ -342,6 +343,135 @@ class ModeCard(QFrame):
         super().keyPressEvent(ev)
 
 
+class ProgressPanel(QFrame):
+    """12/17 수집 진행 6단계 표(개편안 B 발전판) — 수집하는 동안 덮개 대신 수집 화면 ① 안에서 단계를 보여 준다.
+    장비 목록 확인 · 새 Report 찾기 · Report 읽기 · 캐시 저장 · 결과 정리 · 화면 만들기 를 한 줄씩(대기 · 진행 중 · 완료),
+    그 아래 지금 하는 일 한 줄과 파일 이름(흐린 모노), 접근 못 한 장비(빨강). 끝나도 남고, 다음에 수집 방법을 고르면 접힌다.
+    단계 판정은 ui/progress_steps(수집 코어의 단계 글자 → 0~5, 앞으로만)."""
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setProperty("role", "progress")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 4, 0, 0)
+        lay.setSpacing(6)
+        self._title = _label(K.PROGRESS_TITLE, "cardTitle", self)
+        self._count = _label("", "mono", self)
+        lay.addLayout(_row(self._title, self._count, spacing=10))
+        steps = QFrame(self)
+        steps.setProperty("role", "stepList")
+        sl = QVBoxLayout(steps)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(0)
+        self._rows: List[tuple] = []
+        for name in progress_steps.labels():
+            r = QFrame(steps)
+            r.setProperty("role", "stepRow")
+            r.setProperty("state", "wait")
+            rl = QHBoxLayout(r)
+            rl.setContentsMargins(4, 8, 4, 8)
+            n = _label(name, "stepName", r)
+            st = _label(K.PROGRESS_STATE_WAIT, "stepState", r)
+            rl.addWidget(n, 1)
+            rl.addWidget(st, 0)
+            sl.addWidget(r)
+            self._rows.append((r, n, st))
+        lay.addWidget(steps)
+        self._phase = _label("", "muted", self)
+        self._phase.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._detail = _label("", "mono", self)
+        self._detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._err = _label("", "loadErr", self, wrap=True)
+        for w in (self._phase, self._detail, self._err):
+            w.hide()
+            lay.addWidget(w)
+        self._step = -1
+        self._errors: List[str] = []
+        self._stopping = False
+        self.hide()
+
+    # ── 상태 ──
+    def step(self) -> int:
+        return self._step
+
+    def states(self) -> List[str]:
+        return [r.property("state") for r, _n, _s in self._rows]
+
+    def phase_text(self) -> str:
+        return self._phase.text()
+
+    def error_text(self) -> str:
+        return self._err.text()
+
+    def _paint(self, active_state: str = "active") -> None:
+        text = {"wait": K.PROGRESS_STATE_WAIT, "active": K.PROGRESS_STATE_ACTIVE, "done": K.PROGRESS_STATE_DONE,
+                "stopped": K.PROGRESS_STATE_STOPPED, "failed": K.PROGRESS_STATE_FAILED}
+        for i, (r, n, st) in enumerate(self._rows):
+            state = "done" if i < self._step else active_state if i == self._step else "wait"
+            if r.property("state") != state:
+                r.setProperty("state", state)
+                st.setText(text[state])
+                for w in (r, n, st):
+                    _repolish(w)
+
+    def _elide(self, lb: QLabel, text: str) -> None:
+        fm = lb.fontMetrics()
+        lb.setText(fm.elidedText(text, Qt.TextElideMode.ElideMiddle, max(160, self.width() - 16)))
+        lb.setVisible(bool(text))
+
+    # ── 바깥에서 부르는 것(MainWindow) ──
+    def start(self) -> None:
+        self._step = -1
+        self._errors = []
+        self._stopping = False
+        self._count.setText("")
+        self._err.hide()
+        self._elide(self._phase, "")
+        self._elide(self._detail, "")
+        self._paint()
+        self.show()
+
+    def set_progress(self, done: int, total: int, phase: str = "") -> None:
+        self._step = progress_steps.advance(self._step, phase)
+        self._paint()
+        if phase:
+            head, _sep, sub = phase.partition("\n")             # 줄바꿈 뒤(파일 이름)는 흐린 모노 줄로 — 덮개와 같음(11/25 QT-06)
+            if self._stopping:                                    # 12/13 L2 그대로: 멈추는 중에도 지금 단계(캐시 저장 · 화면 만들기)는 흐린 줄로
+                self._elide(self._detail, head)
+            else:
+                self._elide(self._phase, head)
+                self._elide(self._detail, sub)
+        self._count.setText(K.LOADING_COUNT_FMT.format(done=done, total=total) if total and total > 0 else "")
+
+    def set_stopping(self, note: str = "") -> None:
+        self._stopping = True
+        self._elide(self._phase, note or K.LOADING_STOPPING_NOTE)
+
+    def set_device_error(self, name: str) -> None:
+        if name in self._errors:
+            return
+        self._errors.append(name)
+        first = self._errors[0]
+        self._err.setText(K.LOADING_DEVICE_ERR_FMT.format(name=first) if len(self._errors) == 1
+                          else K.LOADING_DEVICE_ERR_MORE_FMT.format(name=first, n=len(self._errors) - 1))
+        self._err.setToolTip(", ".join(self._errors))
+        self._err.show()
+
+    def finish(self, how: str) -> None:
+        """how: done(전부 완료) · stopped(중지) · failed(실패) — 멈춘 단계에 그 글자를 적는다."""
+        if how == "done":
+            self._step = len(self._rows)
+            self._paint()
+        elif self._step < 0:
+            # 첫 단계 글자가 오기 전(설정 확인·NAS 보호 검사)에 멈춤 — 어느 단계도 시작 안 했으니 전부 대기로 둔다
+            self._paint()
+        else:
+            self._paint("stopped" if how == "stopped" else "failed")
+        self._count.setText("")
+        self._elide(self._phase, K.PROGRESS_NOT_STARTED if how != "done" and self._step < 0 else "")
+        self._elide(self._detail, "")
+
+
 def _tool(parent: QWidget, title: str, short: str, tip: str) -> tuple:
     """조사 도구 한 칸(10/24) — 굵은 제목 + 한 줄 설명, 긴 설명은 제목 옆 ⓘ 에 마우스를 올리면. → (틀, 세로 레이아웃)"""
     f = QFrame(parent)
@@ -603,6 +733,8 @@ class CollectPage(QWidget):
         for b in (self._oc_dev, self._oc_log, self._oc_pub, self._oc_pub_status):
             b.hide()
         self._outcome.hide()
+        self._progress = ProgressPanel(pick)                  # 12/17 진행 6단계 표 — 수집할 때만 보이고 끝나도 남는다
+        pl.addWidget(self._progress)
         pl.addWidget(self._outcome)
         lay.addWidget(pick)
 
@@ -749,7 +881,7 @@ class CollectPage(QWidget):
         lay.addStretch(1)
 
         for c in self._cards.values():
-            c.picked.connect(self._pick)
+            c.picked.connect(self._on_user_pick)
         self._b_open.clicked.connect(self._open_result)
         self._b_folder.clicked.connect(lambda: QDesktopServices.openUrl(
             QUrl.fromLocalFile(str(paths.output_dir(prefs.load().output_dir)))))
@@ -781,6 +913,12 @@ class CollectPage(QWidget):
     # ── 상황 고르기 ──
     def mode(self) -> str:
         return self._mode
+
+    def _on_user_pick(self, key: str) -> None:
+        """사람이 줄을 눌러 고를 때 — 지난 수집의 진행 표는 접는다(수집이 끝나 평소 수집으로 돌아갈 때는 남긴다)."""
+        if not self._running:
+            self._progress.hide()
+        self._pick(key)
 
     def _pick(self, key: str) -> None:
         if key not in self._cards or (not self._cards[key].available() and key != "normal"):
@@ -1465,6 +1603,26 @@ class CollectPage(QWidget):
         self._status.setText(K.COLLECT_IDLE)
         _repolish(self._status)
         self._b_run.setText(self._run_label())
+
+    # ── 12/17 진행 6단계 표(덮개 대신) ──
+    def progress_start(self) -> None:
+        self._progress.start()
+        self._scroll.ensureWidgetVisible(self._progress)
+
+    def progress(self, done: int, total: int, phase: str) -> None:
+        self._progress.set_progress(done, total, phase)
+
+    def progress_stopping(self, note: str = "") -> None:
+        self._b_stop.setEnabled(False)
+        self._b_stop.setText(K.LOADING_STOPPING)
+        self._progress.set_stopping(note)
+
+    def progress_device_error(self, name: str) -> None:
+        self._progress.set_device_error(name)
+
+    def progress_finish(self, how: str) -> None:
+        self._b_stop.setText(K.BTN_STOP)
+        self._progress.finish(how)
 
     def mode_title(self) -> str:
         """고른 수집 방법의 이름 — 로딩 화면 제목에 쓴다."""
