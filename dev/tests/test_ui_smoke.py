@@ -73,13 +73,17 @@ def test_collect_flow_writes_html_and_updates_status(window, styled_qapp):
     warned = window._warned
     window.nav.set_current("collect")
     window._start_collect(False, False)
-    assert window.is_collecting() and window.overlay.isVisible()
+    page = window.collect_page
+    # 12/17 진행 6단계 표: 덮개 없이 수집 화면 안에서 — 장비 목록은 수집하는 동안 고칠 수 없다
+    assert window.is_collecting() and not window.overlay.isVisible() and page._progress.isVisible()
+    assert not window.devices_page.isEnabled()
     t0 = time.time()
     while window.is_collecting() and time.time() - t0 < 20:
         _pump(styled_qapp)
     _pump(styled_qapp, 0.2)
     assert not window.is_collecting()
-    assert not window.overlay.isVisible()
+    assert not window.overlay.isVisible() and window.devices_page.isEnabled()
+    assert page._progress.isVisible() and page._progress.states() == ["done"] * 6      # 끝나도 표는 남고 모두 완료
     assert paths.output_html("").exists()
     assert window.nav._status.text().startswith(i18n.KO.NAV_LAST_COLLECT_FMT.split("{")[0])
     assert "수집 완료" in window.collect_page._status.text()
@@ -209,7 +213,7 @@ def test_mode_cards_pick_one_situation_and_map_to_worker_options(window, styled_
     assert page.mode() == "normal" and page.options() == (False, False, False)
     assert page._cards["normal"].title() == i18n.KO.MODE_FIRST_TITLE            # 아직 캐시가 없다
     assert not page._cards["backfill"].available()
-    assert page._trouble.note() == i18n.KO.COLLECT_TROUBLE_LOCKED                # 11/25: 왜 못 누르는지 머리에 바로 보인다
+    assert page._mode_note.text() == i18n.KO.COLLECT_TROUBLE_LOCKED and not page._mode_note.isHidden()   # 11/25: 왜 못 누르는지 머리에 바로 보인다
     assert "rebuild" not in page._cards                                         # 11/25: '전체 다시 만들기' 카드는 없앴다(CLI --rebuild-all 만)
     page._pick("backfill")
     assert page.mode() == "normal"                                              # 잠긴 카드는 고를 수 없다
@@ -220,7 +224,7 @@ def test_mode_cards_pick_one_situation_and_map_to_worker_options(window, styled_
     page.wait_for_plan()
     _pump(styled_qapp, 0.3)
     assert page._cards["backfill"].available() and page._cards["normal"].title() == i18n.KO.MODE_NORMAL_TITLE
-    assert page._trouble.note() == ""
+    assert page._mode_note.text() == "" and page._mode_note.isHidden()
     for key, args in (("backfill", (False, True, False)), ("recover", (False, False, True))):
         page._pick(key)
         assert page.options() == args and page._cards[key].property("selected") == "true"
@@ -604,8 +608,9 @@ def test_stop_during_html_says_it_finishes_the_page_and_the_result_says_so(windo
     from aoi_capacity import i18n
     from aoi_capacity.workers.collector import CollectResult
 
-    ov = window.overlay
-    ov.show_overlay("수집")
+    page = window.collect_page
+    pg = page._progress                                        # 12/17: 수집 진행은 덮개 대신 수집 화면 안 6단계 표
+    page.progress_start()
 
     class W:
         phase = "html"
@@ -620,15 +625,18 @@ def test_stop_during_html_says_it_finishes_the_page_and_the_result_says_so(windo
     fake = W()
     window._worker = fake
     window._stop_collect()
-    assert fake.stopped and ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH
-    ov.set_progress(0, 0, "캐시 저장 중")
-    assert ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH and ov._detail.text() == "캐시 저장 중"
+    assert fake.stopped and pg.phase_text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH
+    assert not page._b_stop.isEnabled() and page._b_stop.text() == i18n.KO.LOADING_STOPPING
+    page.progress(0, 0, "캐시 저장 중")
+    assert pg.phase_text() == i18n.KO.LOADING_STOPPING_NOTE_FINISH and pg._detail.text() == "캐시 저장 중"
     fake.phase = "collect"
-    ov.show_overlay("수집")
+    page.progress_start()
     window._stop_collect()
-    assert ov._phase.text() == i18n.KO.LOADING_STOPPING_NOTE
+    assert pg.phase_text() == i18n.KO.LOADING_STOPPING_NOTE
+    assert not window.overlay.isVisible()                      # 수집은 덮개를 띄우지 않는다
     window._worker = None
-    ov.hide_overlay()
+    page.progress_finish("stopped")
+    assert page._b_stop.text() == i18n.KO.BTN_STOP
 
     shown = []
     window.collect_page.show_done = lambda text: shown.append(text)
@@ -749,3 +757,66 @@ def test_run_bar_stays_at_the_bottom_outside_the_scroll(window, styled_qapp):
     _pump(styled_qapp)
     assert page._b_run.isVisible() and bar.geometry().bottom() <= page.height()
     assert bar.geometry().top() >= page._scroll.geometry().bottom()
+
+
+def test_mode_list_shows_five_rows_and_opens_only_the_picked_one(window, styled_qapp):
+    """12/17 수집 방법 한 줄 목록: 다섯 방법이 한 목록에 위에서부터 한 줄씩(2×2 격자 · 접기 없음).
+    고른 줄만 '무엇을 하나' 와 입력칸이 펼쳐지고, 다른 줄을 고르면 앞 줄은 접힌다."""
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    window.nav.set_current("collect")
+    page = window.collect_page
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    rows = [page._cards[k] for k in cp.MODES]
+    assert len({id(r.parentWidget()) for r in rows}) == 1                       # 한 목록 안
+    ys = [r.geometry().y() for r in rows]
+    assert ys == sorted(ys) and len(set(ys)) == len(ys)                         # 위에서부터 한 줄씩
+    assert len({r.geometry().x() for r in rows}) == 1                           # 옆으로 나란히 놓인 칸이 없다
+    assert page._cards["normal"].detail_shown()
+    assert not any(page._cards[k].detail_shown() for k in cp.MODES if k != "normal")
+    assert not page._r_from.isVisibleTo(page)                                   # 고르기 전에는 기간 칸이 안 보인다
+    page._cards["range"].set_available(True)
+    page._pick("range")
+    _pump(styled_qapp)
+    assert page._cards["range"].detail_shown() and not page._cards["normal"].detail_shown()
+    assert page._r_from.isVisibleTo(page)
+    page._pick("normal")
+
+
+def test_progress_table_follows_phases_and_marks_where_it_stopped(window, styled_qapp):
+    """12/17 진행 6단계 표: 단계 글자에 따라 앞으로만 가고, 중지 · 실패면 멈춘 단계에 그 글자. 사람이 수집 방법을 고르면 접힌다."""
+    from aoi_capacity import i18n
+
+    K = i18n.KO
+    window.nav.set_current("collect")
+    page = window.collect_page
+    pg = page._progress
+    assert pg.isHidden()                                       # 수집 전에는 없다
+    page.progress_start()
+    _pump(styled_qapp)
+    assert pg.isVisible() and pg.states() == ["wait"] * 6
+    page.progress(0, 0, K.COLLECT_PHASE_DEVICES)
+    page.progress(3, 41, K.COLLECT_PHASE_LIST_FMT.format(device="AOI-7", i=3, n=41))
+    assert pg.states() == ["done", "active"] + ["wait"] * 4 and pg._count.text() == K.LOADING_COUNT_FMT.format(done=3, total=41)
+    page.progress(12, 240, K.COLLECT_PHASE_PARSE_FMT.format(device="AOI-7", name="LOT1_W01.csv"))
+    assert pg.step() == 2 and pg.phase_text().startswith("Report") and "LOT1_W01.csv" in pg._detail.text()
+    page.progress(13, 240, K.COLLECT_PHASE_LIST_FMT.format(device="AOI-8", i=4, n=41))   # 늦게 온 앞 단계 글자는 되돌리지 않는다
+    page.progress(0, 0, "모르는 단계")
+    assert pg.step() == 2
+    page.progress_device_error("AOI-9")
+    page.progress_device_error("AOI-12")
+    assert pg.error_text() == K.LOADING_DEVICE_ERR_MORE_FMT.format(name="AOI-9", n=1)
+    page.progress(0, 0, K.COLLECT_PHASE_SAVE)
+    page.progress_finish("stopped")
+    assert pg.states() == ["done"] * 3 + ["stopped"] + ["wait"] * 2
+    assert pg._rows[3][2].text() == K.PROGRESS_STATE_STOPPED
+    page.progress_start()
+    page.progress(0, 0, K.COLLECT_PHASE_WRITE)
+    page.progress_finish("failed")
+    assert pg.states() == ["done"] * 5 + ["failed"]
+    page.progress_start()                                      # 첫 단계 글자 전(설정 · NAS 검사)에 실패 — 어느 단계도 실패로 칠하지 않는다
+    page.progress_finish("failed")
+    assert pg.states() == ["wait"] * 6 and pg.phase_text() == K.PROGRESS_NOT_STARTED
+    page._cards["normal"].picked.emit("normal")                # 사람이 고르면 지난 표는 접힌다
+    assert pg.isHidden()

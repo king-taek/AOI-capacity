@@ -48,12 +48,13 @@ QFrame[role="actbar"] { background: $surface; border: 1px solid $line; border-ra
 QFrame[role="rule"] { background: $row; max-height: 1px; min-height: 1px; border: none; }
 
 /* 상황별 수집 카드 — 누르면 고른다. 고른 카드는 파란 테두리(HTML 비교 페이지의 .opt 와 같은 표현) */
-QFrame[role="mode"] { background: $surface; border: 2px solid $line; border-radius: 12px; }
-QFrame[role="mode"]:hover { border-color: $accent_2; }
-QFrame[role="mode"][selected="true"] { border-color: $accent; background: $surface; }
-QFrame[role="mode"][enabled="false"] { background: $surface_2; }
+QFrame[role="modeList"] { background: transparent; border: none; border-top: 1px solid $line; }
+QFrame[role="mode"] { background: transparent; border: none; border-bottom: 1px solid $line; border-radius: 0; }
+QFrame[role="mode"]:hover { background: $surface_2; }
+QFrame[role="mode"][selected="true"] { background: $accent_soft; border: 1px solid $accent_2; border-radius: 8px; }
+QFrame[role="mode"][enabled="false"] { background: transparent; }
 QFrame[role="mode"] QLabel[role="modeTitle"] { font-size: 14px; font-weight: 700; }
-QFrame[role="mode"]:focus { border-color: $nav_on; background: $accent_soft; }
+QFrame[role="mode"]:focus { border: 1px solid $nav_on; border-radius: 8px; }
 QFrame[role="mode"][enabled="false"] QLabel[role="modeTitle"] { color: $prev; }
 QFrame[role="mode"][enabled="false"] QLabel[role="modeWhen"] { color: $prev; }
 QFrame[role="mode"] QLabel[role="modeWhen"] { color: $ink_2; font-size: 12.5px; }
@@ -162,6 +163,16 @@ QLabel[role="loadCount"] { font-family: $font_mono; font-size: 13.5px; font-weig
 QLabel[role="loadLeft"] { font-size: 13px; color: $ink_3; }
 QLabel[role="legend"] { font-size: 11.5px; color: $ink_2; }
 QLabel[role="loadErr"] { font-size: 12px; color: $crit_ink; }
+/* 12/17 수집 진행 6단계 표(덮개 대신 수집 화면 안) */
+QFrame[role="progress"] { background: transparent; border: none; }
+QFrame[role="stepList"] { background: transparent; border: none; border-top: 1px solid $line; }
+QFrame[role="stepRow"] { background: transparent; border: none; border-bottom: 1px solid $line; }
+QFrame[role="stepRow"] QLabel { font-size: 13px; color: $ink_3; }
+QFrame[role="stepRow"][state="active"] QLabel { color: $ink; font-weight: 600; }
+QFrame[role="stepRow"][state="done"] QLabel[role="stepName"] { color: $ink_2; }
+QFrame[role="stepRow"][state="done"] QLabel[role="stepState"] { color: $good_ink; }
+QFrame[role="stepRow"][state="stopped"] QLabel[role="stepState"] { color: $warn_ink; font-weight: 600; }
+QFrame[role="stepRow"][state="failed"] QLabel[role="stepState"] { color: $crit_ink; font-weight: 600; }
 QLabel[role="sheetDetail"] { font-family: $font_mono; font-size: 11.5px; color: $ink_3; background: $surface_2; border-radius: 6px; padding: 6px 8px; }
 /* 11/25 QT-11 · QT-18 · QT-13: 끝났다는 초록 글자 · 저장됨 · 채움 비율 */
 QLabel[role="doneOk"] { color: $good_ink; font-size: 13px; font-weight: 700; }

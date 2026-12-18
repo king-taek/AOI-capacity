@@ -28,6 +28,7 @@ from ...workers import failure_logs
 from ...workers import perf_test as perf_worker
 from ..widgets.buttons import make_button, set_role
 from ..widgets.collapsible import Collapsible
+from .. import progress_steps
 from ..widgets.inputs import NoWheelDateEdit as QDateEdit, NoWheelSpinBox as QSpinBox
 from .settings_page import SettingsPage
 
@@ -220,8 +221,10 @@ def eta_text(sec, rough: bool = False) -> str:
 
 
 class ModeCard(QFrame):
-    """상황 카드 하나 — 누르면(또는 Space/Enter) 고른다. 고른 카드는 파란 테두리와 채운 점.
-    10/24: 제목 · 한 줄('이럴 때')만 보이고 '무엇을 하나' 는 마우스를 올리면(툴팁) — 화면의 글자를 줄였다(사용자: 글자가 너무 많다)."""
+    """수집 방법 한 줄 — 누르면(또는 Space/Enter) 고른다. 고른 줄은 채운 점과 옅은 바탕.
+    10/24: 제목 · 한 줄('이럴 때')만 보이고 '무엇을 하나' 는 마우스를 올리면(툴팁) — 화면의 글자를 줄였다(사용자: 글자가 너무 많다).
+    12/17 개편안 B 발전판 '수집 방법 한 줄 목록': 2×2 카드 대신 다섯 줄 목록. 제목 옆에 '이럴 때', 오른쪽에 배지.
+    고른 줄만 아래에 '무엇을 하나' 와 입력칸(시작일 · 최근 며칠 · 기간)이 펼쳐진다."""
     picked = pyqtSignal(str)
 
     def __init__(self, key: str, title: str, when: str, what: str, parent: QWidget):
@@ -234,29 +237,35 @@ class ModeCard(QFrame):
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)     # 11/25: 포커스 테두리는 키보드로 왔을 때만(누르면 '고름' 테두리만)
         self.setAccessibleName(title)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 11, 14, 11)
-        lay.setSpacing(4)
+        lay.setContentsMargins(12, 11, 12, 11)
+        lay.setSpacing(6)
         top = QHBoxLayout()
-        top.setSpacing(8)
+        top.setSpacing(10)
         self._dot = _label("", "dot", self)
         self._dot.setFixedSize(14, 14)
         self._title = _label(title, "modeTitle", self)
-        top.addWidget(self._dot)
-        top.addWidget(self._title)
-        top.addStretch(1)
+        self._when = _label(when, "modeWhen", self, wrap=True)
+        self._when.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        top.addWidget(self._dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(self._title, 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(self._when, 1, Qt.AlignmentFlag.AlignVCenter)
         self._badges = QHBoxLayout()
         self._badges.setSpacing(5)
         top.addLayout(self._badges)
         lay.addLayout(top)
-        self._when = _label(when, "modeWhen", self, wrap=True)
-        self._when.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
-        self._when.setContentsMargins(22, 0, 0, 0)
-        lay.addWidget(self._when)
+        self._detail = QWidget(self)                    # 고른 줄에서만 보임 — '무엇을 하나' + 입력칸
+        dl = QVBoxLayout(self._detail)
+        dl.setContentsMargins(24, 0, 0, 2)
+        dl.setSpacing(8)
+        self._what_lbl = _label(what, "modeWhat", self._detail, wrap=True)
+        self._what_lbl.setVisible(bool(what))
+        dl.addWidget(self._what_lbl)
         self.extra = QHBoxLayout()
         self.extra.setSpacing(6)
-        self.extra.setContentsMargins(22, 2, 0, 0)
-        lay.addLayout(self.extra)
-        lay.addStretch(1)                               # 격자에서 카드 높이가 맞춰질 때 글자는 위에 모여 있게
+        self.extra.setContentsMargins(0, 0, 0, 0)
+        dl.addLayout(self.extra)
+        self._detail.hide()
+        lay.addWidget(self._detail)
         self._what = what
         self._why = ""
         self._enabled = True
@@ -273,6 +282,8 @@ class ModeCard(QFrame):
             self._when.setText(when)
         if what is not None:
             self._what = what
+            self._what_lbl.setText(what)
+            self._what_lbl.setVisible(bool(what))
             self._apply_tip()
 
     def title(self) -> str:
@@ -295,6 +306,7 @@ class ModeCard(QFrame):
     def set_selected(self, on: bool) -> None:
         self.setProperty("selected", "true" if on else "false")
         self._dot.setProperty("on", "true" if on else "false")
+        self._detail.setVisible(on)
         _repolish(self)
         _repolish(self._dot)
 
@@ -315,6 +327,10 @@ class ModeCard(QFrame):
     def available(self) -> bool:
         return self._enabled
 
+    def detail_shown(self) -> bool:
+        """고른 줄이면 '무엇을 하나' 와 입력칸이 펼쳐져 있다."""
+        return not self._detail.isHidden()
+
     def mouseReleaseEvent(self, ev):  # noqa: N802
         if ev.button() == Qt.MouseButton.LeftButton and self.rect().contains(ev.pos()) and self._enabled:
             self.picked.emit(self.key)
@@ -325,6 +341,135 @@ class ModeCard(QFrame):
             self.picked.emit(self.key)
             return
         super().keyPressEvent(ev)
+
+
+class ProgressPanel(QFrame):
+    """12/17 수집 진행 6단계 표(개편안 B 발전판) — 수집하는 동안 덮개 대신 수집 화면 ① 안에서 단계를 보여 준다.
+    장비 목록 확인 · 새 Report 찾기 · Report 읽기 · 캐시 저장 · 결과 정리 · 화면 만들기 를 한 줄씩(대기 · 진행 중 · 완료),
+    그 아래 지금 하는 일 한 줄과 파일 이름(흐린 모노), 접근 못 한 장비(빨강). 끝나도 남고, 다음에 수집 방법을 고르면 접힌다.
+    단계 판정은 ui/progress_steps(수집 코어의 단계 글자 → 0~5, 앞으로만)."""
+
+    def __init__(self, parent: QWidget):
+        super().__init__(parent)
+        self.setProperty("role", "progress")
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 4, 0, 0)
+        lay.setSpacing(6)
+        self._title = _label(K.PROGRESS_TITLE, "cardTitle", self)
+        self._count = _label("", "mono", self)
+        lay.addLayout(_row(self._title, self._count, spacing=10))
+        steps = QFrame(self)
+        steps.setProperty("role", "stepList")
+        sl = QVBoxLayout(steps)
+        sl.setContentsMargins(0, 0, 0, 0)
+        sl.setSpacing(0)
+        self._rows: List[tuple] = []
+        for name in progress_steps.labels():
+            r = QFrame(steps)
+            r.setProperty("role", "stepRow")
+            r.setProperty("state", "wait")
+            rl = QHBoxLayout(r)
+            rl.setContentsMargins(4, 8, 4, 8)
+            n = _label(name, "stepName", r)
+            st = _label(K.PROGRESS_STATE_WAIT, "stepState", r)
+            rl.addWidget(n, 1)
+            rl.addWidget(st, 0)
+            sl.addWidget(r)
+            self._rows.append((r, n, st))
+        lay.addWidget(steps)
+        self._phase = _label("", "muted", self)
+        self._phase.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._detail = _label("", "mono", self)
+        self._detail.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self._err = _label("", "loadErr", self, wrap=True)
+        for w in (self._phase, self._detail, self._err):
+            w.hide()
+            lay.addWidget(w)
+        self._step = -1
+        self._errors: List[str] = []
+        self._stopping = False
+        self.hide()
+
+    # ── 상태 ──
+    def step(self) -> int:
+        return self._step
+
+    def states(self) -> List[str]:
+        return [r.property("state") for r, _n, _s in self._rows]
+
+    def phase_text(self) -> str:
+        return self._phase.text()
+
+    def error_text(self) -> str:
+        return self._err.text()
+
+    def _paint(self, active_state: str = "active") -> None:
+        text = {"wait": K.PROGRESS_STATE_WAIT, "active": K.PROGRESS_STATE_ACTIVE, "done": K.PROGRESS_STATE_DONE,
+                "stopped": K.PROGRESS_STATE_STOPPED, "failed": K.PROGRESS_STATE_FAILED}
+        for i, (r, n, st) in enumerate(self._rows):
+            state = "done" if i < self._step else active_state if i == self._step else "wait"
+            if r.property("state") != state:
+                r.setProperty("state", state)
+                st.setText(text[state])
+                for w in (r, n, st):
+                    _repolish(w)
+
+    def _elide(self, lb: QLabel, text: str) -> None:
+        fm = lb.fontMetrics()
+        lb.setText(fm.elidedText(text, Qt.TextElideMode.ElideMiddle, max(160, self.width() - 16)))
+        lb.setVisible(bool(text))
+
+    # ── 바깥에서 부르는 것(MainWindow) ──
+    def start(self) -> None:
+        self._step = -1
+        self._errors = []
+        self._stopping = False
+        self._count.setText("")
+        self._err.hide()
+        self._elide(self._phase, "")
+        self._elide(self._detail, "")
+        self._paint()
+        self.show()
+
+    def set_progress(self, done: int, total: int, phase: str = "") -> None:
+        self._step = progress_steps.advance(self._step, phase)
+        self._paint()
+        if phase:
+            head, _sep, sub = phase.partition("\n")             # 줄바꿈 뒤(파일 이름)는 흐린 모노 줄로 — 덮개와 같음(11/25 QT-06)
+            if self._stopping:                                    # 12/13 L2 그대로: 멈추는 중에도 지금 단계(캐시 저장 · 화면 만들기)는 흐린 줄로
+                self._elide(self._detail, head)
+            else:
+                self._elide(self._phase, head)
+                self._elide(self._detail, sub)
+        self._count.setText(K.LOADING_COUNT_FMT.format(done=done, total=total) if total and total > 0 else "")
+
+    def set_stopping(self, note: str = "") -> None:
+        self._stopping = True
+        self._elide(self._phase, note or K.LOADING_STOPPING_NOTE)
+
+    def set_device_error(self, name: str) -> None:
+        if name in self._errors:
+            return
+        self._errors.append(name)
+        first = self._errors[0]
+        self._err.setText(K.LOADING_DEVICE_ERR_FMT.format(name=first) if len(self._errors) == 1
+                          else K.LOADING_DEVICE_ERR_MORE_FMT.format(name=first, n=len(self._errors) - 1))
+        self._err.setToolTip(", ".join(self._errors))
+        self._err.show()
+
+    def finish(self, how: str) -> None:
+        """how: done(전부 완료) · stopped(중지) · failed(실패) — 멈춘 단계에 그 글자를 적는다."""
+        if how == "done":
+            self._step = len(self._rows)
+            self._paint()
+        elif self._step < 0:
+            # 첫 단계 글자가 오기 전(설정 확인·NAS 보호 검사)에 멈춤 — 어느 단계도 시작 안 했으니 전부 대기로 둔다
+            self._paint()
+        else:
+            self._paint("stopped" if how == "stopped" else "failed")
+        self._count.setText("")
+        self._elide(self._phase, K.PROGRESS_NOT_STARTED if how != "done" and self._step < 0 else "")
+        self._elide(self._detail, "")
 
 
 def _tool(parent: QWidget, title: str, short: str, tip: str) -> tuple:
@@ -479,23 +624,31 @@ class CollectPage(QWidget):
         # ── 배포 경로 시험(10/30 임시 — 새 공유 폴더 시험이 끝나면 지운다) ──
 
         # ── ① 수집 ──
+        # 12/17 개편안 B 발전판 '수집 방법 한 줄 목록': 평소 수집 카드 + 접힌 '다른 수집 방법' 2×2 격자 대신
+        # 다섯 방법을 한 목록에 한 줄씩. 처음 수집 전에는 잠긴 줄의 이유를 제목 옆에 적는다(11/25 QT-12 그대로).
         pick, pl = _card(body)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        head.addWidget(_label(K.COLLECT_MODES_TITLE, "cardTitle", pick))
+        self._mode_note = _label("", "muted", pick)
+        self._mode_note.hide()
+        head.addWidget(self._mode_note)
+        head.addStretch(1)
+        pl.addLayout(head)
         self._cards: Dict[str, ModeCard] = {}
         self._cards["normal"] = ModeCard("normal", K.MODE_NORMAL_TITLE, K.MODE_NORMAL_WHEN, K.MODE_NORMAL_WHAT, pick)
-        pl.addWidget(self._cards["normal"])
-        trouble = QWidget(pick)
-        grid = QGridLayout(trouble)
-        grid.setContentsMargins(0, 0, 0, 0)
-        grid.setHorizontalSpacing(10)
-        grid.setVerticalSpacing(10)
+        modes = QFrame(pick)
+        modes.setProperty("role", "modeList")
+        ml = QVBoxLayout(modes)
+        ml.setContentsMargins(0, 0, 0, 0)
+        ml.setSpacing(0)
         self._cards["backfill"] = ModeCard("backfill", K.MODE_BACKFILL_TITLE, K.MODE_BACKFILL_WHEN, "", pick)
         self._cards["refresh"] = ModeCard("refresh", K.MODE_REFRESH_TITLE, K.MODE_REFRESH_WHEN, K.MODE_REFRESH_WHAT, pick)
         self._cards["recover"] = ModeCard("recover", K.MODE_RECOVER_TITLE, K.MODE_RECOVER_WHEN, K.MODE_RECOVER_WHAT, pick)
         self._cards["range"] = ModeCard("range", K.MODE_RANGE_TITLE, K.MODE_RANGE_WHEN, K.MODE_RANGE_WHAT, pick)
-        for i, key in enumerate(("backfill", "refresh", "recover", "range")):
-            grid.addWidget(self._cards[key], i // 2, i % 2)
-        grid.setColumnStretch(0, 1)
-        grid.setColumnStretch(1, 1)
+        for key in MODES:
+            ml.addWidget(self._cards[key])
+        pl.addWidget(modes)
         # 카드 안 입력 — 빠진 날의 시작일(10/22) · 최근 며칠 · 다시 읽을 기간(10/5)
         self._b_from = _date_edit(self._cards["backfill"], today.addDays(-int(p.backfill_days or 30)))
         self._b_from.setMaximumDate(today)
@@ -519,8 +672,6 @@ class CollectPage(QWidget):
         rx.addWidget(_label("~", "muted", self._cards["range"]))
         rx.addWidget(self._r_to)
         rx.addStretch(1)
-        self._trouble = Collapsible(K.COLLECT_SEC_TROUBLE, trouble, pick)
-        pl.addWidget(self._trouble)
         self._cards["normal"].set_badges([(K.MODE_BADGE_REC, "rec")])
         for k in ("backfill", "refresh", "recover", "range"):
             self._cards[k].set_badges([(K.MODE_BADGE_MEDIUM, "slow")])
@@ -582,6 +733,8 @@ class CollectPage(QWidget):
         for b in (self._oc_dev, self._oc_log, self._oc_pub, self._oc_pub_status):
             b.hide()
         self._outcome.hide()
+        self._progress = ProgressPanel(pick)                  # 12/17 진행 6단계 표 — 수집할 때만 보이고 끝나도 남는다
+        pl.addWidget(self._progress)
         pl.addWidget(self._outcome)
         lay.addWidget(pick)
 
@@ -728,7 +881,7 @@ class CollectPage(QWidget):
         lay.addStretch(1)
 
         for c in self._cards.values():
-            c.picked.connect(self._pick)
+            c.picked.connect(self._on_user_pick)
         self._b_open.clicked.connect(self._open_result)
         self._b_folder.clicked.connect(lambda: QDesktopServices.openUrl(
             QUrl.fromLocalFile(str(paths.output_dir(prefs.load().output_dir)))))
@@ -760,6 +913,12 @@ class CollectPage(QWidget):
     # ── 상황 고르기 ──
     def mode(self) -> str:
         return self._mode
+
+    def _on_user_pick(self, key: str) -> None:
+        """사람이 줄을 눌러 고를 때 — 지난 수집의 진행 표는 접는다(수집이 끝나 평소 수집으로 돌아갈 때는 남긴다)."""
+        if not self._running:
+            self._progress.hide()
+        self._pick(key)
 
     def _pick(self, key: str) -> None:
         if key not in self._cards or (not self._cards[key].available() and key != "normal"):
@@ -1180,7 +1339,8 @@ class CollectPage(QWidget):
             self._first_run = first
             for k in ("backfill", "refresh", "recover", "range"):
                 self._cards[k].set_available(not first, K.MODE_DISABLED_FIRST)
-        self._trouble.set_note(K.COLLECT_TROUBLE_LOCKED if first else "")      # 11/25 QT-12: 왜 못 누르는지 — 마우스를 올리지 않아도 보이게
+        self._mode_note.setText(K.COLLECT_TROUBLE_LOCKED if first else "")     # 11/25 QT-12: 왜 못 누르는지 — 마우스를 올리지 않아도 보이게
+        self._mode_note.setVisible(first)
         n = self._cards["normal"]
         if first:
             n.set_texts(title=K.MODE_FIRST_TITLE, when=K.MODE_FIRST_WHEN, what=K.MODE_FIRST_WHAT_FMT.format(days=plan.backfill_days))
@@ -1443,6 +1603,26 @@ class CollectPage(QWidget):
         self._status.setText(K.COLLECT_IDLE)
         _repolish(self._status)
         self._b_run.setText(self._run_label())
+
+    # ── 12/17 진행 6단계 표(덮개 대신) ──
+    def progress_start(self) -> None:
+        self._progress.start()
+        self._scroll.ensureWidgetVisible(self._progress)
+
+    def progress(self, done: int, total: int, phase: str) -> None:
+        self._progress.set_progress(done, total, phase)
+
+    def progress_stopping(self, note: str = "") -> None:
+        self._b_stop.setEnabled(False)
+        self._b_stop.setText(K.LOADING_STOPPING)
+        self._progress.set_stopping(note)
+
+    def progress_device_error(self, name: str) -> None:
+        self._progress.set_device_error(name)
+
+    def progress_finish(self, how: str) -> None:
+        self._b_stop.setText(K.BTN_STOP)
+        self._progress.finish(how)
 
     def mode_title(self) -> str:
         """고른 수집 방법의 이름 — 로딩 화면 제목에 쓴다."""

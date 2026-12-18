@@ -16,8 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE = ROOT / "aoi_capacity" / "ui" / "assets" / "template.html"
 
-#: 12/18 지금 수. 줄이면 같이 내린다 — 늘리려면 :root 에 이름을 더하고 var() 로 쓴다.
-BASELINE = {"hex": 250, "rgb": 66}
+#: 12/18 지금 수(PR 42 파라미터 비교 합친 뒤). 줄이면 같이 내린다 — 늘리려면 :root 에 이름을 더하고 var() 로 쓴다.
+BASELINE = {"hex": 323, "rgb": 69}
 #: 12/18 글자 크기 5단계(px, U12). 여기 없는 크기를 새로 쓰면 실패 — 화면 기준 5줄 ① 12px 이상도 같이 본다.
 SIZES = {"12", "13", "15", "20", "28"}
 
