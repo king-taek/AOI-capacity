@@ -286,7 +286,7 @@ def _branch_zip(tmp_path, drop=(), extra=None, top=f"AOI-capacity-{SHA_NEW}/") -
             "aoi_capacity/ui/style.qss": (_ROOT / "aoi_capacity/ui/style.qss").read_text(encoding="utf-8"),
             "aoi_capacity/ui/assets/template.html": "<html>__DATA__</html>",
             "aoi_capacity/utils/updater.py": "# u", "aoi_capacity/assets/devices.default.csv": "name\n",
-            "scripts/run_aoi.bat": "@echo off", "scripts/build.py": "# dev only",
+            "scripts/run_aoi.bat": "@echo off", "scripts/build.py": "# build", "scripts/kla_survey.py": "# dev only",
             "dev/tests/test_x.py": "# dev", "docs/demo.html": "x", "CLAUDE.md": "x", ".gitignore": "x",
             "진행상황.md": "x", "v6home.png": "x", ".someignore": "x", "pytest.ini": "x",
             "aoi_capacity/__pycache__/x.pyc": "junk", "aoi_capacity/debug.log": "junk",
@@ -338,7 +338,8 @@ def test_in_place_apply_builds_full_tree_and_skips_dev(tmp_path, monkeypatch):
     assert not (app / "aoi_capacity" / "removed_upstream.py").exists()          # 상류 삭제 전파
     assert not (app / "dev").exists() and not (app / "docs").exists() and not (app / "CLAUDE.md").exists()
     assert not (app / "진행상황.md").exists() and not (app / "v6home.png").exists() and not (app / ".someignore").exists()
-    assert (app / "scripts" / "run_aoi.bat").is_file() and not (app / "scripts" / "build.py").exists()
+    assert (app / "scripts" / "run_aoi.bat").is_file() and (app / "scripts" / "build.py").exists()      # 12/18 빌드 도구도 보냄
+    assert not (app / "scripts" / "kla_survey.py").exists()                                              # 조사 도구는 여전히 안 보냄
     assert not (app / "aoi_capacity" / "__pycache__").exists() and not (app / "aoi_capacity" / "debug.log").exists()
     assert json.loads((app / "VERSION").read_text(encoding="utf-8"))["sha"] == SHA_NEW
     assert updater.deps_changed() is True

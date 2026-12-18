@@ -32,11 +32,13 @@ def test_staging_real_tree_passes_verification_and_top_level_equals_allow_list(t
     updater._write_version_to(staging, "sha", "branch", "repo")
     assert updater._verify_staged(staging) == ""
     assert {p.name for p in staging.iterdir()} == _ALLOW
-    for gone in ("dev", "docs", ".git", "CLAUDE.md", "README.md", "pytest.ini", "scripts/build.py",
-                 "scripts/internal", ".claude", "진행상황.md", ".someignore"):
+    for gone in ("dev", "docs", ".git", "CLAUDE.md", "README.md", "pytest.ini", ".claude", "진행상황.md", ".someignore"):
         assert not (staging / gone).exists(), gone
     assert not list(staging.glob("*.png"))
     assert (staging / "scripts" / "run_aoi.bat").is_file() and (staging / "scripts" / "collect_sample.py").is_file()
+    # 12/18 현택: 배포 폴더 빌드 도구도 업데이트로 받는다(나머지 조사 · 개발 도구는 여전히 안 보냄).
+    assert (staging / "scripts" / "build.py").is_file() and (staging / "scripts" / "internal" / "portable_build.py").is_file()
+    assert not (staging / "scripts" / "make_release_zip.py").exists() and not (staging / "scripts" / "update_code.py").exists()
     assert not list(staging.rglob("__pycache__"))
     assert not list(staging.rglob("*.pyc"))
     assert not list(staging.rglob("*.log")) and not list(staging.rglob("*.bak"))
@@ -50,7 +52,7 @@ def _fake_repo(root: Path) -> Path:
         "aoi_capacity/ui/assets/template.html": "__DATA__", "aoi_capacity/ui/style.qss": "",
         "aoi_capacity/utils/updater.py": "x", "aoi_capacity/assets/devices.default.csv": "n\n",
         "aoi_capacity/__pycache__/m.cpython-311.pyc": "junk", "aoi_capacity/stray.log": "junk", "aoi_capacity/old.bak": "junk",
-        "scripts/run_aoi.bat": "x", "scripts/collect_sample.py": "x", "scripts/build.py": "dev", "scripts/internal/tool.py": "dev",
+        "scripts/run_aoi.bat": "x", "scripts/collect_sample.py": "x", "scripts/build.py": "x", "scripts/internal/tool.py": "x", "scripts/kla_survey.py": "dev",
         "진행상황.md": "68KB", "v6home.png": "664KB", "v6cmp.png": "x", ".someignore": "x", "CLAUDE.md": "x", "README.md": "x",
         "pytest.ini": "x", ".gitignore": "x", "random_new_root_file.txt": "x", "notes.docx": "x",
         "dev/tests/test_a.py": "x", "docs/design/a.html": "x", ".github/workflows/tests.yml": "x",
@@ -68,7 +70,7 @@ def test_staging_top_level_equals_allow_list_even_with_junk_in_source_root(tmp_p
     updater._stage_tree(src, staging, lambda *a: None)
     updater._write_version_to(staging, "sha", "branch", "repo")
     assert {p.name for p in staging.iterdir()} == _ALLOW
-    assert sorted(p.name for p in (staging / "scripts").iterdir()) == ["collect_sample.py", "run_aoi.bat"]
+    assert sorted(p.name for p in (staging / "scripts").iterdir()) == ["build.py", "collect_sample.py", "internal", "run_aoi.bat"]
     names = {p.relative_to(staging).as_posix() for p in staging.rglob("*") if p.is_file()}
     assert not any(n.endswith((".pyc", ".log", ".bak")) for n in names), names
     assert "aoi_capacity/ui/assets/template.html" in names
@@ -103,6 +105,6 @@ def test_github_archive_contains_only_deploy_files(tmp_path):
     for n in names:
         if n in allowed_tops or n.startswith("aoi_capacity/"):
             continue
-        assert n.startswith("scripts/") and n.split("/", 1)[1] in keep, f"배포 밖 파일이 zip 에 들어간다: {n}"
+        assert n.startswith("scripts/") and n.split("/")[1] in keep, f"배포 밖 파일이 zip 에 들어간다: {n}"
     for need in ("main.py", "requirements.txt", "aoi_capacity/ui/assets/template.html"):
         assert need in names

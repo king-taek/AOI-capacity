@@ -10,8 +10,6 @@
 /*.md export-ignore
 /pytest.ini export-ignore
 /scripts/field_measure.py export-ignore
-/scripts/build.py export-ignore
-/scripts/internal export-ignore
 /scripts/kla_survey.py export-ignore
 /scripts/make_release_zip.py export-ignore
 /scripts/update_code.py export-ignore

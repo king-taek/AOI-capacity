@@ -55,7 +55,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from . import devices as devices_mod
 from . import i18n, nas_guard, scope
@@ -3993,6 +3993,12 @@ class HtmlPrep:
         self.tpl: Optional[str] = None
         self.emb: Dict[tuple, str] = {}             # (lot_only, 고른 행) → 접힌 행 JSON(meta 없이)
         self.params: Dict[tuple, dict] = {}         # params.build_meta 의 Job 묶음 기억
+        self._rinfo: Optional[dict] = None          # 파라미터 비교의 Report → (Lot, Scanresult 폴더) — 전체 행에서 한 번
+
+    def report_info(self) -> dict:
+        if self._rinfo is None:
+            self._rinfo = params_report_info(self.rows)
+        return self._rinfo
 
     def template(self) -> str:
         if self.tpl is None:
@@ -4011,13 +4017,55 @@ def range_name(output_name: str, day_from: str, day_to: str) -> str:
     return f"{stem}_{day_from}~{day_to}{ext or '.html'}"
 
 
-def params_for_range(store: dict, r_from: str = "", r_to: str = "", *, memo: Optional[dict] = None) -> dict:
-    """파라미터 탭 묶음(D89) — 기간 끝날까지의 스냅숏으로(그날 기준 '가장 최근' 값), Job 은 기간 안에 한 번이라도 돈 것만(HTML 크기)."""
+def params_report_info(rows: Iterable[dict]) -> Dict[Tuple[str, str], Tuple[str, str]]:
+    """파라미터 비교(12/12)가 쓰는 Report 마다의 (Lot, Scanresult 폴더) — {(장비, Report 이름): (Lot, 폴더)}.
+    파라미터는 INI 를 찾은(EXACT) 첫 Wafer 폴더에서 읽으므로 그 행의 Lot · 폴더를 쓴다. 폴더는 백업에서 찾았으면 그 이름
+    (`FOUND_IN_BACKUP`), 아니면 '' (지금 Scanresult). EXACT 행이 없으면 첫 Lot 이 있는 행의 Lot(폴더 '')."""
+    out: Dict[Tuple[str, str], Tuple[str, str]] = {}
+    exact = set()
+    for r in rows:
+        if r.get("kind"):
+            continue
+        k = (str(r.get("device") or ""), str(r.get("report") or ""))
+        if not k[1] or k in exact:
+            continue
+        lot = str(r.get("lot") or "")
+        if r.get("ini_match") == "EXACT":
+            codes = dict((c, a) for c, a in parse_issue_codes(r.get("issue_codes")))
+            out[k] = (lot, (codes.get(ISSUE_FOUND_IN_BACKUP) or [""])[0])
+            exact.add(k)
+        elif k not in out and lot:
+            out[k] = (lot, "")
+    return out
+
+
+def params_for_range(store: dict, r_from: str = "", r_to: str = "", *, memo: Optional[dict] = None,
+                     report_info: Optional[dict] = None) -> dict:
+    """파라미터 탭 묶음(D89) — 기간 끝날까지의 스냅숏으로(그날 기준 '가장 최근' 값), Job 은 기간 안에 한 번이라도 돈 것만(HTML 크기).
+    12/12: 스냅숏은 기간 안의 것 전부(장비 → LOT 비교) + (Job, 장비)마다 기간 직전 1개(기간 안에 안 돈 장비의 '지금' 값) —
+    캐시는 보관 기간과 무관하게 쌓이므로 기간 밖 옛 스냅숏까지 담으면 HTML 이 달마다 커진다(12/12 검토: 90일 저장소 → 30일 HTML 6.6MB → 4.5MB).
+    `report_info`(`params_report_info`)가 Lot · Scanresult 폴더를 붙인다."""
     snaps = {k: s for k, s in store.get("snaps", {}).items() if not r_to or (s.get("t") or "")[:10] <= r_to}
     if r_from:
-        live = {s.get("job") for s in snaps.values() if (s.get("t") or "")[:10] >= r_from}
-        snaps = {k: s for k, s in snaps.items() if s.get("job") in live}
-    return params_mod.build_meta({"blobs": store.get("blobs", {}), "snaps": snaps}, sort_key=devices_mod.sort_key, job_memo=memo)
+        live = {params_mod.job_key(s.get("job") or "") for s in snaps.values() if (s.get("t") or "")[:10] >= r_from}
+        before: Dict[Tuple[str, str], Tuple[str, str, str]] = {}
+        keep = {}
+        for k, s in snaps.items():
+            jk = params_mod.job_key(s.get("job") or "")
+            if jk not in live:
+                continue
+            if (s.get("t") or "")[:10] >= r_from:
+                keep[k] = s
+            else:
+                o = before.get((jk, s.get("dev", "")))
+                cand = (s.get("t") or "", s.get("report") or "", k)
+                if o is None or cand > o:
+                    before[(jk, s.get("dev", ""))] = cand
+        for _t, _r, k in before.values():
+            keep[k] = snaps[k]
+        snaps = keep
+    return params_mod.build_meta({"blobs": store.get("blobs", {}), "snaps": snaps}, sort_key=devices_mod.sort_key, job_memo=memo,
+                                 report_info=report_info)
 
 
 def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[dict], started: float, *,
@@ -4104,7 +4152,7 @@ def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[d
     pst = params_store if params_store is not None else (timing or {}).get("params_store")
     t_st = time.perf_counter()
     if pst and pst.get("snaps") and not lot_only:
-        meta["params"] = params_for_range(pst, r_from, r_to, memo=prep.params)
+        meta["params"] = params_for_range(pst, r_from, r_to, memo=prep.params, report_info=prep.report_info())
     st["params"] = time.perf_counter() - t_st
     if meta_extra:
         meta.update(meta_extra)
