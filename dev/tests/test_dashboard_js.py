@@ -393,7 +393,7 @@ def test_report_tab_defect_is_the_per_wafer_median_with_the_mean_in_small_text()
     rows[7]["faults"] = ""                                                  # 값 없는 장은 세지 않는다
     (html,) = screen(rows, meta("AOI-1"), [["reportHtml"]], state={"view": "report", "rptDev": "AOI-1", "rptHow": True})
     assert "평균 Defect" not in html
-    assert '<p class="k">Defect (장당 중앙)</p><p class="v num" style="font-size:24px">10</p>' in html
+    assert '<p class="k">Defect (장당 중앙)</p><p class="v num" style="font-size:28px">10</p>' in html
     avg = round((32 * 10 + 2 * 5000) / 34)
     assert f"평균 {avg} · 34장" in html                                     # 카드 작은 줄
     assert "Defect 중앙</span><b class=\"num\">10 <small" in html and f"평균 {avg}</small>" in html   # 장비 상세도 같은 기준

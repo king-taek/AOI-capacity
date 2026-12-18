@@ -25,8 +25,8 @@ pytestmark = pytest.mark.browser
 AUDIT = (Path(__file__).with_name("screen_audit.js")).read_text(encoding="utf-8")
 TABS = ["home", "errors", "overkill", "report", "recipe", "lot"]
 KINDS = {"small": "12px 미만 글자", "unnamed": "이름 없는 단추", "titleOnly": "title 에만 있는 정보"}
-#: 0 이 되어 실패로 바꾼 항목 — (탭, 종류). 처음엔 비어 있다.
-STRICT: set = set()
+#: 0 이 되어 실패로 바꾼 항목 — (탭, 종류). 12/18 글자 5단계(U12)로 모든 탭 12px 미만 0.
+STRICT: set = {(t, "small") for t in TABS}
 
 
 def audit_tabs(pg) -> dict:
