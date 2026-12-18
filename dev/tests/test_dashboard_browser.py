@@ -1250,7 +1250,7 @@ def test_param_add_any_scan_and_star_sets_the_base(page_factory, tmp_path):
     i14 = next(i for i, t in enumerate(aoi14) if t.lstrip("☆★").startswith("AOI-14"))
     assert "다름" in aoi14[i14]                                                  # AOI-14 만 Threshold 7 · LSL 36
     pg.locator(".ptab th.pdv").nth(i14).locator("button.pstar").click()              # 열 머리 ☆ → AOI-14 를 기준으로
-    assert "★" in pg.locator(".ptab th.pdv").nth(i14).inner_text()
+    pg.wait_for_function(f"document.querySelectorAll('.ptab th.pdv')[{i14}].innerText.includes('★')", timeout=3000)   # 글자 넘김(0.24초) 뒤 — 바로 읽으면 ☆ 가 남아 있을 수 있다
     assert pg.locator(".ptab td.pbc").count() > 0 and pg.locator(".ptab td.dif").count() >= 4   # 나머지 장비 열이 노랑
     pg.locator('button[data-fk="seg:장비별 비교"]').click()                       # 다른 대상으로 가면 열을 비우고 그 대상의 기본으로
     pg.wait_for_selector(".pjd")
