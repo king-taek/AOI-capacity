@@ -108,6 +108,8 @@ def verify_checks(out: Path) -> List[Tuple[bool, str]]:
         checks.append(((pkg / rel).is_file(), f"app/aoi_capacity/{rel}"))
     for name in LAUNCHER_BATS:                   # 앱이 설치 루트의 bat 을 새것으로 바꿀 때 쓰는 사본
         checks.append(((app / "scripts" / name).is_file(), f"app/scripts/{name}"))
+    for rel in ("build.py", "internal/portable_build.py"):   # 12/18 — 배포 폴더 안에서도 다시 빌드할 수 있게
+        checks.append(((app / "scripts" / rel).is_file(), f"app/scripts/{rel}"))
     py_count = len(list(pkg.rglob("*.py"))) if pkg.is_dir() else 0
     checks.append((py_count >= 20, f"app/aoi_capacity python modules: {py_count} (>= 20)"))
     tpl = pkg / "ui" / "assets" / "template.html"

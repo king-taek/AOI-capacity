@@ -1,0 +1,1 @@
+- 2026-12-18 — 배포 폴더 `app/scripts/` 에 자동 업데이트와 같은 목록(`build.py` · `internal/` 포함)을 처음부터 넣음(`portable_build.app_script_names`, 검증 항목 추가) — 지금까지는 bat 사본만 넣어 처음 만든 폴더에 build.py 가 없었다(현택 요청).
