@@ -1547,3 +1547,21 @@ def test_lot_search_list_never_scrolls_sideways(page_factory, tmp_path):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+def test_util_vs_prev_day_patterns_and_recipe_job_names(page):
+    """12/18 U7 · U8 · U6: 평균 가동률 아래 전날 대비, Error 후 대기 · Rescan 은 색 말고 무늬도, 레시피 목록은 실제 Job 이름을 화면 글자로."""
+    pg, errors, _ = page
+    pg.locator('button[data-fk="nav:home"]').click()
+    pg.wait_for_selector('main[data-key="view:home"]')
+    pg.wait_for_timeout(400)
+    t = pg.locator('[data-key="util:prev"]').inner_text()
+    assert t.startswith("전날(09/17)") and ("%p" in t or "같음" in t), t
+    assert pg.locator('[data-bar] .segpat.k3').count() >= 1
+    assert pg.locator('.legend i.pk4').count() == 1 and pg.locator('.legend i.pk3').count() == 1
+    pg.locator('button[data-fk="nav:recipe"]').click()
+    pg.wait_for_selector('main[data-key="view:recipe"]')
+    pg.wait_for_timeout(400)
+    names = pg.locator('.rcprow .rj').all_inner_texts()
+    assert any("TB500_RDL2-Multi" in n for n in names), names
+    assert errors == []
