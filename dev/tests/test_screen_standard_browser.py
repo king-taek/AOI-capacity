@@ -5,6 +5,8 @@
    숫자가 0 이 된 항목은 STRICT 에 넣어 그때부터 실패로 바꾼다(되돌아가지 않게).
 점검 식은 `screen_audit.js` 한 곳 — 탭 캡처 도구(`dev/tools/screen_capture.py`)도 같은 식을 쓴다.
 
+범위는 평소 탭 줄의 기본 탭 6개 — 숨은 탭(param, ⚙ 설정에서 꺼내 쓰는 탭)은 보지 않는다.
+
 마커 `browser` — Playwright · Chromium 이 없으면 skip(test_dashboard_browser 와 같은 준비를 빌려 쓴다).
 """
 from __future__ import annotations

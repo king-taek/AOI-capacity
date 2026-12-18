@@ -208,7 +208,7 @@ jobs:
           if git diff --quiet "$BASE_SHA" HEAD -- aoi_capacity/ui/assets/template.html; then
             echo "결과 화면이 바뀌지 않음 — 캡처 건너뜀"; exit 0
           fi
-          python dev/tools/screen_capture.py --base "$BASE_SHA" --out screen-capture
+          python dev/tools/screen_capture.py --base "$BASE_SHA" --out screen-capture || { echo "::warning::탭 캡처 전후를 만들지 못함 — 이 단계 로그 확인"; exit 1; }
           cat screen-capture/summary.md >> "$GITHUB_STEP_SUMMARY"
       - name: 탭 캡처 묶음 올리기
         if: github.event_name == 'pull_request' && matrix.shard == '1/3' && hashFiles('screen-capture/compare.html') != ''

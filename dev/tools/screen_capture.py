@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 TEMPLATE_REL = "aoi_capacity/ui/assets/template.html"
 TESTS = ROOT / "dev" / "tests"
 AUDIT = (TESTS / "screen_audit.js").read_text(encoding="utf-8")
+#: 평소 탭 줄의 기본 탭 6개 — 숨은 탭(param)은 넣지 않는다.
 TABS = [("home", "가동률"), ("errors", "Error"), ("overkill", "Overkill"), ("report", "TB500 · Kendall"),
         ("recipe", "RDL 단일스캔"), ("lot", "스캔을 어디에 했니?")]
 KINDS = {"small": "12px 미만", "unnamed": "이름 없는 단추", "titleOnly": "title 에만"}
@@ -45,7 +46,7 @@ def build(tpl: str, out: Path) -> Path:
 def capture(browser, page_file: Path, png_dir: Path, tag: str) -> dict:
     ctx = browser.new_context(viewport={"width": 1280, "height": 800})
     pg = ctx.new_page()
-    pg.goto(page_file.as_uri())
+    pg.goto(page_file.resolve().as_uri())   # --out 이 상대 경로여도(CI 기본값) file URI 로
     pg.wait_for_selector('main[data-key^="view:"]')
     pg.wait_for_timeout(4500)                      # 시작 화면(약 4초)이 걷힌 뒤
     got = {}
@@ -64,7 +65,7 @@ def capture(browser, page_file: Path, png_dir: Path, tag: str) -> dict:
 
 
 def summary_md(before: dict, after: dict, base: str) -> str:
-    rows = ["### 탭 캡처 전후 (" + base + " → 이 PR)", "",
+    rows = ["### 탭 캡처 전후 (" + base + " → 이 PR)", "", "기본 탭 6개만 — 숨은 탭(param)은 보지 않는다.", "",
             "| 탭 | " + " | ".join(KINDS.values()) + " |", "|---|" + "---:|" * len(KINDS)]
     for key, name in TABS:
         if key not in before and key not in after:
