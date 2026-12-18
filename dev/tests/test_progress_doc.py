@@ -45,10 +45,11 @@ def test_last_updated_line_is_present():
 
 def test_decision_numbers_are_unique_and_unbroken():
     """확정된 결정은 번호로 이야기한다 — 빠지거나 겹치면 '사용자가 뭘 정했더라' 를 못 찾는다."""
-    nums = [int(n) for n in re.findall(r"^\|\s*D(\d{2})\s*\|", TEXT, re.M)]
+    nums = [int(n) for n in re.findall(r"^\|\s*D(\d{2,3})\s*\|", TEXT, re.M)]   # 12/17: 세 자리(D100~)도 — 전엔 D99 까지만 봤다
     assert nums, "확정된 결정 표(D01…)가 없습니다"
     assert nums == sorted(nums) and len(set(nums)) == len(nums), f"결정 번호가 겹치거나 뒤섞였다: {nums}"
     assert nums == list(range(1, len(nums) + 1)), f"결정 번호가 비었다: {nums}"
+    assert not re.search(r"^\|\s*D\?\s*\|", TEXT, re.M), "번호 없는 결정(D?)은 조각 파일에만 — worklog.py number 가 매겨 옮긴다"
 
 
 def test_work_log_entries_follow_the_one_line_format():
@@ -153,3 +154,50 @@ def test_progress_doc_numbers_match_the_code():
                              ("행 열 수", len(collect.OUT_COLS), r"OUT_COLS[^\n]{0,20}?(\d+)열")):
         found = _numbers(TEXT, pattern)
         assert all(n == v for n in found), f"진행상황.md 의 {name} {found} ≠ 코드 {v}"
+
+
+# ── 12/17: 작업 기록 조각 파일(docs/작업기록/) ─────────────────────────────────
+FRAG_DIR = ROOT / "docs" / "작업기록"
+
+
+def _worklog():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("worklog", ROOT / "dev" / "tools" / "worklog.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_work_log_fragments_follow_the_format():
+    """조각 파일: 이름은 YYYY-MM-DD_이름.md, 줄은 '- 날짜 — 무엇을·왜'(해시 없이), 결정은 번호 없이 D? 또는 매긴 번호."""
+    assert (FRAG_DIR / "README.md").is_file()
+    wl = _worklog()
+    for p in sorted(FRAG_DIR.glob("*.md")):
+        if p.name == "README.md":
+            continue
+        assert wl.FRAG_NAME.match(p.name), f"조각 파일 이름은 YYYY-MM-DD_이름.md: {p.name}"
+        lines = [l for l in p.read_text(encoding="utf-8").splitlines() if l.startswith("- ")]
+        assert lines, f"{p.name}: '- 날짜 — 무엇을·왜' 줄이 없습니다"
+        for line in lines:
+            assert re.match(r"- \d{4}-\d{2}-\d{2} — .+", line), f"{p.name}: 형식이 다릅니다(- 날짜 — 무엇을·왜): {line[:80]}"
+
+
+def test_worklog_numbers_pending_decisions_after_the_last_one(tmp_path):
+    """두 브랜치가 각자 D? 로 적어도 합친 뒤 한 번에 이어지는 번호를 받는다 — 같은 번호를 두 번 쓰던 일이 없어진다."""
+    wl = _worklog()
+    (tmp_path / "docs" / "작업기록").mkdir(parents=True)
+    (tmp_path / "진행상황.md").write_text(
+        "# x\n\n## 확정된 결정\n\n| # | 주제 | 결정 |\n|---|---|---|\n| D01 | a | b |\n| D124 | c | d |\n\n## 다음\n\n## 작업 기록\n\n"
+        "- 2026-12-16 `abc1234` — 옛 기록\n", encoding="utf-8")
+    (tmp_path / "docs" / "작업기록" / "2026-12-17_a.md").write_text("- 2026-12-17 — A\n\n## 결정\n| D? | 가 | 현택 |\n", encoding="utf-8")
+    (tmp_path / "docs" / "작업기록" / "2026-12-18_b.md").write_text("- 2026-12-18 — B\n\n## 결정\n| D? | 나 | 현택 |\n| D? | 다 | 현택 |\n", encoding="utf-8")
+    assert len(wl.number(tmp_path, dry_run=True)) == 3
+    assert "D?" in (tmp_path / "docs" / "작업기록" / "2026-12-17_a.md").read_text(encoding="utf-8")   # dry-run 은 쓰지 않는다
+    added = wl.number(tmp_path)
+    assert [a.split("|")[1].strip() for a in added] == ["D125", "D126", "D127"]
+    doc = (tmp_path / "진행상황.md").read_text(encoding="utf-8")
+    assert "| D124 | c | d |\n| D125 | 가 | 현택 |\n| D126 | 나 | 현택 |\n| D127 | 다 | 현택 |\n\n## 다음" in doc
+    assert "| D125 |" in (tmp_path / "docs" / "작업기록" / "2026-12-17_a.md").read_text(encoding="utf-8")
+    assert wl.number(tmp_path) == []                                   # 두 번 돌려도 그대로
+    log = wl.merged_log(tmp_path)
+    assert [l[:12] for l in log] == ["- 2026-12-18", "- 2026-12-17", "- 2026-12-16"]
