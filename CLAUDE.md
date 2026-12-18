@@ -63,7 +63,7 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 13. **실패를 조용히 넘기지 않는다**(12/16, RC3). 막지 않고 이어 가야 하는 실패는 `except …: pass` 대신 `utils/soft_fail.soft_fail("위치", e)` — app.log WARNING + 수집 결과 알림 '막지 않고 넘긴 문제 n건'. 가드 `test_soft_fail.py`(새 `except: pass` 는 기준표를 같이 고쳐야 통과).
 
 ## 빌드 · 업데이트
-`python scripts\build.py portable` → `dist/AOI_Capacity/`. `requirements.txt` 는 PyQt6 와 truststore 뿐.
+`python scripts\build.py`(번호로 고름 — 1 배포 폴더 · 2 검증, 인자 `portable` 도 됨) → `dist/AOI_Capacity/`. build.py · `scripts/internal/` 은 업데이트로도 간다(12/18). `requirements.txt` 는 PyQt6 와 truststore 뿐.
 업데이터(`utils/updater.py`, D61)는 CI 게이트(`tests.yml` · 이름 `tests` 성공) → SHA zip → 안전 압축 풀기 → `app.new.part` → 검증 → `app.new`. TLS 는 검증만(무검증 재시도 없음).
 워크플로 이름 · 파일명을 바꾸면 `updater.py` 도 같이. 자세히는 `docs/rules/빌드_업데이트.md`.
 
