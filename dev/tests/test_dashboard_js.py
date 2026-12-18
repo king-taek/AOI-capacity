@@ -324,7 +324,7 @@ def test_home_lists_devices_in_device_order_with_collect_chips_and_the_no_record
     assert re.findall(r'data-fk="dev:([^"]+)"', home) == ["AOI-2", "AOI-3", "AOI-10", "4F-AOI-01"]   # 번호순, 사전순이면 AOI-10 이 AOI-2 앞
     assert chip_ok == "" and "일부 누락" in chip_partial and "수집 실패" in chip_bad
     assert "일부 누락" in home and "수집 실패" in home and "기록 없음 1대" in home
-    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">에러 후 대기<", ">대기<"):
+    for term in (">Scan<", ">Rescan<", ">Test<", ">Error<", ">Error 후 대기<", ">대기<"):
         assert term in home, term
 
 
@@ -520,6 +520,15 @@ def test_pi_jobs_are_not_split_by_a_few_pipe_rows():
     assert not any(j.startswith("R_TB500_LIVE_PI") and j.endswith(("-Multi", "-Single", "-미구분")) for j in jobs)
 
 
+def test_kendall_jobs_are_not_split_when_the_recipe_column_lists_every_recipe():
+    """12/16 D125(결정 14): 수집기가 Kendall 레시피 칸에 RecipesInfo 의 레시피를 전부 적어도(`x20|x5`) Job 은 PI 처럼 나누지 않는다."""
+    K = "R_MSFT_Kendall_0859275PD_BS-CAMTEK"
+    rows = [dict(w("AOI-17", "K1", "08:00", "08:05", lot="LOT-A", job=K, report="a.htm"), recipe="x20|x5", scan_mode="MULTI"),
+            dict(w("AOI-17", "K2", "10:00", "10:05", lot="LOT-B", job=K, report="b.htm"))]
+    jobs = set(run(rows, meta("AOI-17"))["pool"]["job"])
+    assert K in jobs and not any(j.startswith(K + "-") for j in jobs)
+
+
 def test_floor_and_maker_filters_combine():
     """10/5: 층(전체 · 2층 · 4층)과 장비 종류(전체 · Camtek · KLA)는 따로 고르고 함께 걸린다 — 4층 + KLA 면 4F-K* 만."""
     devs = ("AOI-1", "4F-AOI-01", "K1", "4F-K1")
@@ -541,12 +550,14 @@ def test_recipe_tab_leaves_kla_out():
 
 
 def test_error_tab_leaves_kla_out():
-    """10/6: Error 탭은 KLA 장비를 넣지 않고(장비별 목록에도 없다) 장비 종류 필터는 '전체 장비 · Gen5' 둘뿐(Camtek · KLA 단추 없음, 10/29)."""
+    """10/6: Error 탭은 KLA 장비를 넣지 않는다(장비별 목록에도 없다). 12/16(UI 점검 7): 장비 종류 줄은 다른 탭과 같은 '전체 장비 · Camtek · KLA · Gen5' — KLA 단추는 꺼져 있다."""
     rows = [w("AOI-1", "E1", "08:00", "08:03", status="Alignment Error."), w("K1", "W2", "09:00", "09:10")]
     html, = screen(rows, meta("AOI-1", "K1"), [["errorsHtml"]], state={"pickDay": None})
-    assert "dev:AOI-1" in html and "dev:K1" not in html and "전체 층" in html and "Gen5" in html and ">KLA<" not in html and ">Camtek<" not in html
+    assert "dev:AOI-1" in html and "dev:K1" not in html and "전체 층" in html and "Gen5" in html and ">Camtek<" in html
+    assert re.search(r'<button class="" disabled title="KLA 는 Error 를[^"]*" data-fk="seg:KLA">KLA</button>', html)
     kla_picked, = screen(rows, meta("AOI-1", "K1"), [["errorsHtml"]], state={"pickDay": None, "maker": "kla"})
     assert "dev:AOI-1" in kla_picked                                   # 가동률 탭에서 KLA 를 골라 두어도 Error 탭은 비지 않는다
+    assert re.search(r'<button class="on" data-h="\d+" data-fk="seg:Camtek">', kla_picked)   # 그때 이 탭은 Camtek 이 켜져 보인다(KLA 는 이 탭에 없으니)
 
 
 def test_unjudged_rows_take_the_mode_of_their_report_or_the_nearest_report():
@@ -789,6 +800,32 @@ def test_renamed_lot_reinspection_is_rescan_only_with_same_step_and_recipe():
     assert at(run(slot_ids), "AOI-1")["d"] == 0                           # 슬롯 번호 같은 짧은 ID 는 같은 실물로 보지 않는다
 
 
+def test_production_scan_after_a_test_lot_scan_is_scan_not_rescan():
+    """12/16 D125(결정 11 · LOTB-08): Test LOT 으로 본 Wafer 를 양산 LOT 으로 처음 보면 Scan — Test 시도는 Rescan 의 앞 시도가 아니다(LOT 화면과 같이)."""
+    A = "J1_6321_TEST-XKS_18-Sep-26_(01.00.00)_BatchReport.htm"
+    B = "J1_6321_XKS-161_18-Sep-26_(03.00.00)_BatchReport.htm"
+    WID = "38135F75EWB5"
+    rows = [w("AOI-1", WID, "00:10", "00:20", lot="TEST-XKS", report=A) | {"recipe": "x20"},
+            w("AOI-1", WID, "02:10", "02:30", lot="XKS-161", report=B) | {"recipe": "x20"}]
+    t = at(run(rows), "AOI-1")
+    assert (t["t"], t["r"], t["d"]) == (10, 20, 0)
+    again = rows + [w("AOI-1", WID, "04:10", "04:20", lot="XKS-161", report="J1_6321_XKS-161_18-Sep-26_(04.00.00)_BatchReport.htm") | {"recipe": "x20"}]
+    assert at(run(again), "AOI-1")["d"] == 10                             # 양산 PASS 뒤 다시 보면 그대로 Rescan
+
+
+def test_renamed_reinspection_reads_a_first_recipe_only_row_as_its_reports_multi_recipe():
+    """12/16 D125(결정 13): INI 를 못 찾아 첫 레시피(x20)만 남은 장도 같은 Report 의 멀티 값(x20|x5)으로 비교한다 — LOT 화면 lotRcpOf 와 같은 규칙."""
+    A = "J1_6321_0909-XKS_18-Sep-26_(01.00.00)_BatchReport.htm"
+    B = "J1_6321_XKS-161_18-Sep-26_(03.00.00)_BatchReport.htm"
+    WID, W2 = "38135F75EWB5", "38135F75EWB6"
+    rows = [w("AOI-1", WID, "00:10", "00:20", lot="0909-XKS", report=A) | {"recipe": "x20|x5"},
+            w("AOI-1", WID, "02:10", "02:30", lot="XKS-161", report=B) | {"recipe": "x20"},
+            w("AOI-1", W2, "02:30", "02:40", lot="XKS-161", report=B) | {"recipe": "x20|x5"}]
+    assert at(run(rows), "AOI-1")["d"] == 20
+    alone = [rows[0], rows[1]]                                            # 같은 Report 에 멀티 값이 없으면 다른 레시피 그대로
+    assert at(run(alone), "AOI-1")["d"] == 0
+
+
 def test_no_pattern_jobs_are_test_and_leave_utilization():
     rows = [w("AOI-1", "W1", "08:00", "09:00", job="No Pattern Mon_0901"), w("AOI-1", "W2", "10:00", "10:30")]
     t = at(run(rows), "AOI-1")
@@ -915,6 +952,17 @@ def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
     assert "재시도" in out and "재스캔(이름 바뀜)" in out and "재검사" not in out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
     assert "첫 검사" not in out and "다른 Job" not in out and "한 장 = 한 줄" not in out      # 10/25: 첫 검사 · 다른 Job 은 적지 않는다
     assert "같은 이력" not in out and out.count('class="lw mono') == 4
+
+
+def test_lot_tab_first_production_scan_after_a_test_lot_is_not_rescan():
+    """12/16 D125(결정 11 · LOTB-08): Test LOT 으로 본 뒤 양산으로 처음 본 것은 '재스캔' 이 아니다 — 모델의 Scan 과 같다."""
+    ids = [f"GRP{i:06d}X" for i in range(4)]
+    rows = [w("AOI-1", i, "00:10", "00:20", lot="TEST-DBM", report="a.htm") | {"recipe": "x20"} for i in ids] + \
+           [w("AOI-1", i, "02:10", "02:20", lot="DBM-1", report="b.htm") | {"recipe": "x20"} for i in ids]
+    keys = _lot_keys(_lot_screen(rows))
+    assert keys
+    body = "".join(_lot_screen(rows, k).split("<h1>스캔을 어디에 했니?</h1>")[-1] for k in keys)
+    assert '재스캔</p><p class="v num">0 wafer' in body and "재스캔(이름 바뀜)" not in body
 
 
 def test_scan_share_counts_only_rows_with_scan_sec_and_keeps_utilization():
@@ -1244,13 +1292,13 @@ def test_overkill_day_counts_pass_and_max_fault_and_lists_only_devices_with_over
             _okw("AOI-2", "V1", "10:00", "50", lot="LOT-B")]
     (html,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]])
     assert ">60%<" in html and "400개 이상 3장 / 5장" in html          # 500 · 1,500 · 상한 초과 / PASS 4(AOI-2 포함) + 상한 초과 1
-    assert ">75%<" in html and "오버킬 3 / 4장 · 심한 2" in html        # AOI-1 줄
-    assert ">2장<" in html and "상한 초과 1장 포함" in html
+    assert ">75%<" in html and "Overkill 3 / 4장 · 심한 2" in html        # AOI-1 줄
+    assert ">2장<" in html and "Max 1장 포함" in html
     assert "제외 2장" in html                                             # Alignment Error · TEST Lot
     assert 'data-key="okd:AOI-1"' in html and 'data-key="okd:AOI-2"' not in html   # 오버킬이 난 장비만
-    assert "상한 초과 1" in html and "1,500" in html                      # LOT 줄: 표 · 최대 Defect(쉼표 원문도 읽음)
+    assert "Max 1" in html and "1,500" in html                      # LOT 줄: 표 · 최대 Defect(쉼표 원문도 읽음)
     (sev,) = screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]], state={"okTier": "sev"})
-    assert ">50%<" in sev and "심한 오버킬 기준" in sev                  # 심한 단계: 목록 순위·비율이 심한 기준(AOI-1 2 / 4), 카드 1은 늘 400↑
+    assert ">50%<" in sev and "심한 Overkill 기준" in sev                  # 심한 단계: 목록 순위·비율이 심한 기준(AOI-1 2 / 4), 카드 1은 늘 400↑
 
 
 def test_overkill_excluded_count_follows_the_scope_and_tells_reasons():
@@ -1267,7 +1315,7 @@ def test_overkill_excluded_count_follows_the_scope_and_tells_reasons():
     mt = meta("AOI-1", "K1")
     (day, kla, span) = (screen(rows, mt, [["okHtml"]])[0], screen(rows, mt, [["okHtml"]], state={"okMk": "kla"})[0],
                         screen(rows, mt, [["okHtml"]], state={"okMode": "span"})[0])
-    assert "분모 1장(PASS + 상한 초과 Error)" in day and "제외 4장 ⓘ" in day
+    assert "분모 1장(PASS + Max Error)" in day and "제외 4장 ⓘ" in day
     tip = day[day.index('data-key="ok:xn"'):day.index("제외 4장 ⓘ")]
     assert "건너뜀 1" in tip and "Error 1" in tip and "Test 1" in tip and "Defect 값 없음 1" in tip
     assert "제외 1장 ⓘ" in kla                                                # KLA 는 K1 의 건너뜀 하나
@@ -1295,7 +1343,7 @@ def test_overkill_period_ranks_jobs_and_defaults_to_camtek():
             _okw("K1", "C1", "10:00", "5000", job="ROOT-HVM-4DT-TB500-H-M1-RDL3_K1", lot="KL@6322")]
     mt = meta("AOI-1", "AOI-2", more=[{"name": "K1", "note": "Y:\\", "report_dir": "", "status": "ok", "kind": "kla"}])
     (cam, kla) = screen(rows, mt, [["okHtml"], ["okHtml"]], state={"okMode": "span"})
-    assert "TB500_RDL3 - Multi" in cam and "오버킬 난 1개" in cam and "없는 1개 숨김" in cam
+    assert "TB500_RDL3 - Multi" in cam and "Overkill 난 1개" in cam and "없는 1개 숨김" in cam
     assert "이 Job 을 돈 장비" in cam and "RDL3_K1" not in cam
     (k,) = screen(rows, mt, [["okHtml"]], state={"okMode": "span", "okMk": "kla"})
     assert "TB500 RDL3" in k                                              # KLA Job 은 화면 표기(D96)
@@ -1386,7 +1434,7 @@ def test_overkill_bar_draws_severe_first_and_lot_row_marks_rows_lot_tracking_can
     (all_, sev) = (screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]])[0], screen(rows, meta("AOI-1", "AOI-2"), [["okHtml"]], state={"okTier": "sev"})[0])
     assert re.search(r'<span class="okbar"><i class="s"[^>]*></i><i class="o"', all_)
     assert re.search(r'<span class="okbar sev"><i class="s"[^>]*></i></span>', sev)
-    assert "심한 1 / 2장 · 오버킬 2" in sev and "오버킬 2 / 2장 · 심한 1" in all_
+    assert "심한 1 / 2장 · Overkill 2" in sev and "Overkill 2 / 2장 · 심한 1" in all_
     assert all_.count("열 수 없음") == 1 and 'class="rowbtn okl na"' in all_
 
 
@@ -1406,3 +1454,139 @@ def test_lot_list_label_is_kla_name_with_camtek_code_and_search_stays_inside_wor
     near = _att("AOI-1", [f"NEAR{i:02d}X1" for i in range(3)], "02:00", lot="MAW-DIA 1030N", report="f.htm")
     assert _lot_keys(_lot_screen(near, lotQ="AWD")) == [] and len(_lot_keys(_lot_screen(near, lotQ="MAW"))) == 1
     assert len(_lot_keys(_lot_screen(near, lotQ="maw dia"))) == 1 and len(_lot_keys(_lot_screen(near, lotQ="1030"))) == 1
+
+
+def test_lot_target_classifier_needs_product_and_stage_and_reads_kla_aliases():
+    """12/12 '스캔을 어디에 했니' 발전: 주요 대상(TB500 RDL · TB500 PI · Kendall RDL · Kendall PI)은 Job 원문에 제품 낱말 **과** 단계 낱말이 둘 다 있을 때만.
+    TB500 FS · BS UBM · 2D@ 처럼 단계가 없으면 대상 아님, KLA 는 klaJobAlias 를 거친다(TB00 오타 포함), 단계 낱말은 단어 경계(PIDS · RDLX 는 아님)."""
+    pre = "ROOT-HVM-4DT-TB500-H-M1-"
+    cases = {("R_TB500_LIVE_PI3", "AOI-1"): ("TB500 PI", "PI3"), ("2D@RE-TB500_LIVE_RDL4", "AOI-1"): ("TB500 RDL", "RDL4"),
+             ("KENDALL_PI2 AOI-11 Copy", "AOI-1"): ("Kendall PI", "PI2"), ("Kendall-RDL1", "AOI-2"): ("Kendall RDL", "RDL1"),
+             ("TB500 FS", "AOI-1"): ("", ""), ("BS UBM TB500", "AOI-1"): ("", ""), ("TB500_PIDS", "AOI-1"): ("", ""),
+             ("RDL3_ONLY", "AOI-1"): ("", "RDL3"), (pre + "RDL3_K2", "KLA-1"): ("TB500 RDL", "RDL3"),
+             (pre + "SEQ_TB00_RDL1_(MULTI)_K2", "KLA-1"): ("TB500 RDL", "RDL1"), ("", "AOI-1"): ("", "")}
+    calls = []
+    for (job, dev) in cases:
+        calls += [f"lotCat({json.dumps(job)},{json.dumps(dev)})", f"lotStage({json.dumps(job)},{json.dumps(dev)})"]
+    out = screen([], meta("AOI-1", "AOI-2"), [[c] for c in calls])
+    got = {k: (out[2 * i], out[2 * i + 1]) for i, k in enumerate(cases)}
+    assert got == cases
+    assert globals_("LOT_TGT")["LOT_TGT"] == ["TB500 RDL", "TB500 PI", "Kendall RDL", "Kendall PI"]
+
+
+def test_lot_index_records_each_target_last_scan_and_skips_test_attempts():
+    """LOT 마다 대상별 마지막 스캔 시각(cats) · Test 아닌 마지막 시도(lastA), 색인은 파일의 마지막 스캔(end) — 기간 칩은 열람 시계가 아니라 이 값을 기준으로 한다."""
+    ids = [f"TGTA{i:02d}X1" for i in range(3)]
+    rows = _att("AOI-1", ids, "05:00", lot="LOT-T", report="a.htm", job="R_TB500_LIVE_RDL2") + \
+        _att("AOI-2", ids, "07:00", lot="LOT-T", report="b.htm", job="R_TB500_LIVE_PI3") + \
+        _att("AOI-2", ids, "09:00", lot="LOT-T TEST", report="c.htm", job="R_TB500_LIVE_PI4")
+    cats, last, end, first = screen(rows, meta("AOI-1", "AOI-2"), [[c] for c in [
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);const o={};for(const k in L.cats)o[k]=new Date(L.cats[k]).getHours();return o;})()",
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);return [L.lastA.job,L.lastA.cat,L.lastA.stg];})()",
+        "new Date(lotIndex().end).getHours()",
+        "(()=>{const L=[...lotIndex().byLot.values()].find(x=>x.atts.length===3);return L.atts.map(a=>a.cat);})()"]])
+    assert cats == {"TB500 RDL": 5, "TB500 PI": 7}                         # Test(09:00 PI4) 는 대상 시각에서 빠진다
+    assert last == ["R_TB500_LIVE_PI3", "TB500 PI", "PI3"]
+    assert end == 9
+    assert sorted(first) == ["", "TB500 PI", "TB500 RDL"]
+
+
+def _flow_rows():
+    """RDL3(AOI-1) → PI3 두 번(AOI-2, Error) → RDL2(AOI-1) → 단계 없는 FS(AOI-2) — 같은 Wafer 3장, 한 LOT(PI3 두 번째는 2장만)."""
+    ids = [f"FLOW{i:02d}X1" for i in range(3)]
+    err = {ids[0]: "Alignment Error."}
+    return ids, (_att("AOI-1", ids, "01:00", lot="FLW-RDL3", report="a.htm", job="TB500_RDL3 - Multi", status=err) +
+                 _att("AOI-2", ids, "03:00", lot="FLW-PIDS3", report="b.htm", job="R_TB500_LIVE_PI3", status={ids[0]: "Alignment Error.", ids[1]: "Alignment Error."}) +
+                 _att("AOI-2", ids[:2], "04:00", lot="FLW-PIDS3", report="c.htm", job="R_TB500_LIVE_PI3") +
+                 _att("AOI-1", ids, "06:00", lot="FLW-RDL2", report="d.htm", job="TB500_RDL2 - Multi") +
+                 _att("AOI-2", ids, "08:00", lot="FLW-FS", report="e.htm", job="R_TB500 LIVE_FS"))
+
+
+def test_lot_list_row_is_name_with_error_wafers_then_last_scan_line():
+    """12/16(현택 'LOT · Wafer 찾아보기' 다듬기): 목록 줄 1줄 = 이름 + 'Error n wafer'(서로 다른 Error wafer — 스캔×wafer 건수 3이 아니라 2장),
+    2줄 = '마지막 스캔: [단계] 장비 · MM/DD HH:MM · n wafer' + 끝에 '장비 n대'. 옛 장비 사슬(AOI-1 → 2)과 'Error n번' 은 없다. 첫 화면 최근 목록도 같은 줄."""
+    ids, rows = _flow_rows()
+    rows = rows[:3 + 3]                                                    # RDL3 · PI3 첫 번만(마지막 스캔 = PI3 AOI-2 03:00)
+    lst = _lot_screen(rows)
+    (k,) = _lot_keys(lst)
+    btn = lst.split(f'lp:lot:{k}"')[1].split("</button>")[0]
+    assert '<b class="mono">FLW<' in btn and 'Error <b class="bad">2</b> wafer' in btn
+    assert '<span class="lpk">마지막 스캔:</span>' in btn and '>PI3</span><b>AOI-2</b>' in btn and "03:00 · 3 wafer</span>" in btn
+    assert '<span class="lpt">장비 2대</span>' in btn
+    assert " → " not in btn and "번</b>" not in btn and "Error 3" not in btn
+    one = _att("AOI-1", [f"SOLO{i:02d}X1" for i in range(2)], "02:00", lot="SOL-FS", report="s.htm", job="R_TB500 LIVE_FS")
+    sb = _lot_screen(one)
+    assert '<span class="lpk">마지막 스캔:</span><b>AOI-1</b>' in sb and 'class="lpt"' not in sb and "Error <b" not in sb   # 단계 없음 · 장비 1대 · 같은 날이면 꼬리 없음
+
+
+def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer_marked():
+    """12/16: Wafer 결과 줄 = 'Wafer ID → LOT 이름 · 마지막 스캔 장비 · 시각'. 누르면 그 Wafer 가 마지막으로 든 LOT 을 열고(lotHw) 그 Wafer 를 강조한다 —
+    머리 아래 '찾은 Wafer · 이 LOT 의 스캔 n번 중 m번', 표의 그 Wafer 가 든 스캔 줄(hw) · 격자 줄 · 칸. LOT 에 없는 Wafer 면 강조 없음. Wafer 만 보기(옛 화면)에서 LOT 으로 가도 강조가 이어진다."""
+    ids, rows = _flow_rows()
+    lst = _lot_screen(rows, lotQ=ids[2][:6])
+    row = lst.split(f'data-key="lp:wid:{ids[2]}"')[1].split("</button>")[0]
+    assert f"Wafer {ids[2]}</b>" in row and '<span class="lpa">→</span><span class="lpk">LOT</span><b class="mono lpln">FLW</b>' in row and "<b>AOI-2</b>" in row and "08:00" in row
+    (k,) = _lot_keys(_lot_screen(rows))
+    pick, hwst = screen(rows, meta("AOI-1", "AOI-2"), [["lotHtml"], [
+        "(()=>{const m=new RegExp('data-key=\"lp:wid:" + ids[2] + "\" data-h=\"(\\\\d+)\"').exec(lotHtml());setState=s=>Object.assign(state,s);H[+m[1]]();return [state.lotPick,state.lotHw];})()"]],
+        state={"view": "lot", "lotQ": ids[2]})
+    assert hwst == [{"k": "lot", "v": k}, ids[2]]
+    out = _lot_screen(rows, k, lotHw=ids[2])
+    assert '<span class="lhk">찾은 Wafer</span>' in out and f'<b class="mono">{ids[2]}</b>' in out
+    assert "이 LOT 의 스캔 5번 중 <b>4번</b>" in out and "이 Wafer 만 보기" in out
+    assert out.count('class="lotatt hw"') == 4 and 'class="lhd"' in out                      # c.htm(04:00) 에는 이 Wafer 가 없다
+    assert f'class="lw mono hw" data-wid="{ids[2]}"' in out and out.count(' hw" style="background-color') == 4
+    assert "찾은 Wafer" not in _lot_screen(rows, k, lotHw="ZZZZ99X1") and "찾은 Wafer" not in _lot_screen(rows, k)
+    e1 = _lot_screen(rows, k, lotHw=ids[1])
+    assert 'Error <b class="bad">1</b>번' in e1 and "이 LOT 의 스캔 5번 중 <b>5번</b>" in e1
+    (back,) = screen(rows, meta("AOI-1", "AOI-2"), [[
+        "(()=>{const m=/data-h=\"(\\d+)\" title=\"이 Wafer 가 든 LOT/.exec(lotHtml());setState=s=>Object.assign(state,s);H[+m[1]]();return [state.lotPick.k,state.lotHw];})()"]],
+        state={"view": "lot", "lotPick": {"k": "wid", "v": ids[0]}})
+    assert back == ["lot", ids[0]]
+
+
+def test_lot_multi_search_one_line_per_word_and_falls_back_for_one_name():
+    """12/16: 여러 Wafer ID · LOT 을 띄어쓰기 · 쉼표 · 줄바꿈으로 넣으면 낱말마다 한 줄('넣은 것 → LOT 이름', 2줄 마지막 스캔), 못 찾으면 '못 찾음' 줄.
+    LOT 은 원문 이름이나 목록 이름(Camtek 코드)으로도. 한 이름을 띄어 쓴 'maw dia' 같은 건 지금 검색 그대로(여러 개 찾기 아님)."""
+    ids, rows = _flow_rows()
+    other = _att("AOI-1", [f"OTHR{i:02d}X1" for i in range(2)], "09:00", lot="OTH-RDL1", report="o.htm", job="TB500_RDL1 - Multi")
+    near = _att("AOI-1", [f"NEAR{i:02d}X1" for i in range(3)], "02:00", lot="MAW-DIA 1030N", report="f.htm")
+    allr = rows + other + near
+    lst = _lot_screen(allr, lotQ=f"{ids[0]}, OTH\nNOPE12X9 flw-rdl2")
+    assert "여러 개 찾기 4개 · 찾음 3" in lst and '<b class="bad">못 찾음 1</b>' in lst
+    r0 = lst.split(f'data-key="lpm:{ids[0]}"')[1].split("</button>")[0]
+    assert f'<b class="mono">{ids[0]}</b><span class="lpa">→</span><span class="mono lpln">FLW</span>' in r0 and "Error <b" in r0
+    assert '<span class="lpk">마지막 스캔:</span><b>AOI-2</b>' in r0
+    r1 = lst.split('data-key="lpm:OTH"')[1].split("</button>")[0]
+    assert '<span class="mono lpln">OTH</span>' in r1 and ">RDL1</span><b>AOI-1</b>" in r1
+    assert 'data-key="lpm:NOPE12X9"><span class="lp1"><b class="mono">NOPE12X9</b><span class="bad">못 찾음</span>' in lst
+    assert 'data-key="lpm:flw-rdl2"' in lst and "lp:lot:" not in lst
+    single = _lot_screen(near, lotQ="maw dia")
+    assert len(_lot_keys(single)) == 1 and "여러 개 찾기" not in single
+    assert "여러 개 찾기" not in _lot_screen(allr, lotQ="TB500 INT311")
+    nl = _lot_screen(allr, lotQ="OTH\nUNKNOWN")                          # 줄바꿈 · 쉼표로 나눴으면 못 찾은 이름(ID 모양 아님)도 여러 개 찾기로
+    assert "여러 개 찾기 2개 · 찾음 1" in nl and 'data-key="lpm:UNKNOWN"' in nl and 'data-key="lpm:OTH"' in nl
+    assert "여러 개 찾기" not in _lot_screen(allr, lotQ="OTH UNKNOWN")    # 띄어쓰기만이면 한 이름일 수 있어 지금 검색 그대로
+    kla = _lot_screen(allr, lotQ=f"{ids[0]} OTH", lotMk="kla")      # LOT 은 위 종류(Camtek · KLA)를 따르고 Wafer 는 종류와 상관없이
+    assert 'data-key="lpm:OTH"><span class="lp1"><b class="mono">OTH</b><span class="bad">KLA 스캔 없음</span>' in kla
+    assert f'<button type="button" class="rowbtn lotpick" data-key="lpm:{ids[0]}"' in kla and "여러 개 찾기 2개 · 찾음 1" in kla
+
+
+def test_lot_flow_strip_lists_stages_in_time_order_with_error_wafers_and_tail():
+    """12/16: 고른 LOT 머리 아래 '스캔 흐름' 한 줄 — 단계 순서(시간 순, 같은 단계가 이어지면 한 칸) · 장비 · 날짜 · (Error n wafer — 그 칸의 서로 다른 wafer),
+    끝에 단계 없는 마지막 스캔(FS). 배지 색은 LOT_STG. 아래 표(공정 묶음)는 그대로. 배포판(lot_only)에서도 그린다(12열로 충분)."""
+    ids, rows = _flow_rows()
+    (k,) = _lot_keys(_lot_screen(rows))
+    out = _lot_screen(rows, k)
+    fl = out.split('data-key="lotflow"')[1].split("</div>")[0]
+    stg = [m for m in re.findall(r'class="lsb" style="[^"]*">([A-Z0-9]+)<', fl)]
+    assert stg == ["RDL3", "PI3", "RDL2"]
+    assert fl.count('<span class="lfa">→</span>') == 3 and '<span class="lfj">FS</span><b>AOI-2</b>' in fl
+    assert '(Error <b class="bad">2</b> wafer)' in fl and fl.count("Error <b") == 2          # RDL3 1장 · PI3 2장(두 스캔 합쳐 서로 다른 wafer)
+    assert 'class="lsb" style="color:#B8470F;background:#FAE5DA">PI3' in fl                    # LOT_STG 색
+    assert out.index('data-key="lotflow"') < out.index("스캔 순서") and out.count('class="lgrp"') == 3
+    (lo,) = screen(rows, meta("AOI-1", "AOI-2", lot_only=True), [["lotHtml"]], state={"view": "lot", "lotPick": {"k": "lot", "v": k}})
+    assert 'data-key="lotflow"' in lo
+    plain = _att("AOI-1", [f"PLN{i:03d}X1" for i in range(2)], "02:00", lot="PLN-FS", report="p.htm", job="R_TB500 LIVE_FS")
+    (pk,) = _lot_keys(_lot_screen(plain))
+    assert 'data-key="lotflow"' not in _lot_screen(plain, pk)                                  # 단계 있는 스캔이 없으면 띠 없음

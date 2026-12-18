@@ -74,6 +74,18 @@ def _why_text(why: str) -> str:
             publish.WHY_LOCKED: K.PUBLISH_WHY_LOCKED, publish.WHY_CONFIG: K.PUBLISH_NO_DIR}.get(why, K.PUBLISH_WHY_OTHER)
 
 
+def ago_text(ts: float, now: Optional[float] = None) -> str:
+    """'방금' · 'n분 전' · 'n시간 전' — 하루가 넘으면 날짜와 시각(12/16 상태 요약 줄)."""
+    sec = max(0.0, (time.time() if now is None else now) - ts)
+    if sec < 60:
+        return K.SUMMARY_JUST_NOW
+    if sec < 3600:
+        return K.SUMMARY_MIN_AGO_FMT.format(n=int(sec // 60))
+    if sec < 86400:
+        return K.SUMMARY_HOUR_AGO_FMT.format(n=int(sec // 3600))
+    return time.strftime("%m-%d %H:%M", time.localtime(ts))
+
+
 def _days_text(days) -> str:
     """보관 기간 문구 — 0 은 기한 없음(10/5)."""
     return K.RETENTION_DAYS_FMT.format(days=int(days)) if int(days or 0) > 0 else K.RETENTION_FOREVER_TEXT
@@ -399,6 +411,7 @@ class CollectPage(QWidget):
     collect_requested = pyqtSignal(bool, bool, bool)   # full, backfill, recover
     stop_requested = pyqtSignal()
     devices_requested = pyqtSignal()                   # 결과 알림의 '장비 목록' — 접근 못 한 장비를 고치러 간다
+    problems_changed = pyqtSignal(list)                # 12/16: 상태 요약의 접근 못 한 장비 이름 — 위 바 '문제 n대' 배지가 같은 수를 쓴다
     error = pyqtSignal(str, str)
     publish_done = pyqtSignal(str, object, str)        # 지금 올리기 · 다시 올리기 한 건이 끝남(종류, 결과 | None, 이유) — 설정 줄이 마지막 결과를 적는다
 
@@ -440,6 +453,28 @@ class CollectPage(QWidget):
         lay.itemAt(lay.count() - 1).layout().addStretch(1)
         lay.itemAt(lay.count() - 1).layout().addWidget(self._b_open)
         lay.itemAt(lay.count() - 1).layout().addWidget(self._b_folder)
+        # 12/16 상태 요약 줄(개편안 B 발전판) — 제목 아래 한 줄로 지난 수집이 어땠는지: 언제 · 읽은 Report · 접근 못 한 장비(누르면 장비 목록)
+        self._summary = QWidget(body)
+        self._summary.setProperty("role", "summary")
+        srow = QHBoxLayout(self._summary)
+        srow.setContentsMargins(0, 0, 0, 0)
+        srow.setSpacing(6)
+        self._sum_when = _label("", "summary", self._summary)
+        self._sum_sep1 = _label(K.SUMMARY_SEP, "summarySep", self._summary)
+        self._sum_reports = _label("", "summary", self._summary)
+        self._sum_reports.setToolTip(K.SUMMARY_REPORTS_TIP)
+        self._sum_sep2 = _label(K.SUMMARY_SEP, "summarySep", self._summary)
+        self._sum_ok = _label(K.SUMMARY_UNREACHABLE_NONE, "summaryOk", self._summary)
+        self._sum_bad = make_button("", "summaryBad", self._summary)
+        self._sum_bad.clicked.connect(self.devices_requested.emit)
+        for w in (self._sum_when, self._sum_sep1, self._sum_reports, self._sum_sep2, self._sum_ok, self._sum_bad):
+            srow.addWidget(w)
+        srow.addStretch(1)
+        lay.addWidget(self._summary)
+        self._sum_timer = QTimer(self)                        # '12분 전' 이 낡지 않게 1분마다 다시 적는다
+        self._sum_timer.setInterval(60_000)
+        self._sum_timer.timeout.connect(self.update_summary)
+        self._sum_timer.start()
 
         # ── 배포 경로 시험(10/30 임시 — 새 공유 폴더 시험이 끝나면 지운다) ──
 
@@ -490,30 +525,35 @@ class CollectPage(QWidget):
         for k in ("backfill", "refresh", "recover", "range"):
             self._cards[k].set_badges([(K.MODE_BADGE_MEDIUM, "slow")])
 
-        rule = QFrame(pick)
-        rule.setProperty("role", "rule")
-        pl.addWidget(rule)
-        self._resume = _label("", "help", pick, wrap=True)      # 멈춘 수집이 있을 때만 — 계획 줄과 따로 한 줄(10/11)
+        # 12/16 아래 고정 실행 줄(개편안 B 발전판): 계획 · 상태 · 중지 · 지금 수집 을 스크롤 밖 화면 아래에 붙인다 —
+        # 빈칸 채우기 · 결과 파일 · 설정을 펼쳐 내려가도 수집 단추가 보이게. 예전엔 ① 카드 안 맨 아래 줄이었다.
+        bar = self._runbar = QFrame(self)
+        bar.setProperty("role", "actbar")
+        bl = QHBoxLayout(bar)
+        bl.setContentsMargins(20, 12, 16, 12)
+        bl.setSpacing(10)
+        self._resume = _label("", "help", bar, wrap=True)       # 멈춘 수집이 있을 때만 — 계획 줄과 따로 한 줄(10/11)
         self._resume.setStyleSheet("font-weight:600;")
         self._resume.hide()
-        pl.addWidget(self._resume)
-        self._plan = _label("", "muted", pick, wrap=True)
+        self._plan = _label("", "muted", bar, wrap=True)
         self._plan.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self._status = _label(K.COLLECT_IDLE, "muted", pick)
-        self._b_stop = make_button(K.BTN_STOP, "default", pick)
+        texts = QVBoxLayout()
+        texts.setSpacing(2)
+        texts.addWidget(self._resume)
+        texts.addWidget(self._plan)
+        bl.addLayout(texts, 1)
+        self._status = _label(K.COLLECT_IDLE, "muted", bar)
+        self._b_stop = make_button(K.BTN_STOP, "default", bar)
         self._b_stop.hide()
-        self._b_run = make_button(K.BTN_COLLECT_NOW, "primary", pick)
+        self._b_run = make_button(K.BTN_COLLECT_NOW, "primary", bar)
         self._b_run.setProperty("size", "lg")
-        self._b_done_open = make_button(K.BTN_OPEN_RESULT, "primary", pick)     # 11/25 QT-11: 끝나면 다음에 누를 단추가 바로 옆에
+        self._b_done_open = make_button(K.BTN_OPEN_RESULT, "primary", bar)      # 11/25 QT-11: 끝나면 다음에 누를 단추가 바로 옆에
         self._b_done_open.setProperty("size", "lg")
         self._b_done_open.hide()
-        act = _row(self._plan, stretch=False, spacing=10)
-        act.setStretch(0, 1)
-        act.addWidget(self._status)
-        act.addWidget(self._b_stop)
-        act.addWidget(self._b_done_open)
-        act.addWidget(self._b_run)
-        pl.addLayout(act)
+        for w in (self._status, self._b_stop, self._b_done_open, self._b_run):
+            bl.addWidget(w, 0, Qt.AlignmentFlag.AlignVCenter)
+        outer.setSpacing(10)
+        outer.addWidget(bar)
         # 수집 결과 알림(10/24) — 예전엔 끝날 때마다 '확인' 을 눌러야 닫히는 팝업이었다. 이제 카드 안에 남고 다음 수집 때 사라진다.
         self._outcome = QFrame(pick)
         self._outcome.setProperty("role", "outcome")
@@ -767,8 +807,41 @@ class CollectPage(QWidget):
         return _ARGS[self._mode]
 
     # ── 공개 API ──
+    def record_collect(self, reports: int, unreachable: List[str]) -> None:
+        """방금 끝난 수집의 요약(읽은 Report 수 · 접근 못 한 장비)을 설정 파일에 남긴다 — 창을 다시 열어도 요약 줄이 보이게(12/16)."""
+        p = prefs.load()
+        extra = dict(p.extra or {})
+        extra["last_collect"] = {"ts": time.time(), "reports": int(reports), "unreachable": [str(n) for n in unreachable]}
+        try:
+            prefs.patch(extra=extra)
+        except OSError:                                       # 설정 파일을 못 쓰면 이번 실행에서만 보인다
+            log.warning("status summary save failed", exc_info=True)
+        self._last_summary = extra["last_collect"]
+
+    def update_summary(self) -> None:
+        """상태 요약 줄을 다시 적는다. 마지막 수집 시각은 남긴 요약 → 결과 파일 수정시각 순, 둘 다 없으면 '아직 수집한 적 없음'."""
+        info = getattr(self, "_last_summary", None)
+        if info is None:
+            info = (prefs.load().extra or {}).get("last_collect")
+            info = info if isinstance(info, dict) else {}
+            self._last_summary = info
+        ts = float(info.get("ts") or 0) or results.last_collect_time()
+        has = bool(info.get("ts"))
+        self._sum_when.setText(K.SUMMARY_LAST_FMT.format(when=ago_text(ts)) if ts else K.SUMMARY_NEVER)
+        self._sum_when.setToolTip(time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "")
+        self._sum_reports.setText(K.SUMMARY_REPORTS_FMT.format(n=f"{int(info.get('reports') or 0):,}"))
+        bad = [str(n) for n in (info.get("unreachable") or [])]
+        self._sum_bad.setText(K.SUMMARY_UNREACHABLE_FMT.format(n=len(bad)))
+        self._sum_bad.setToolTip(K.SUMMARY_UNREACHABLE_TIP_FMT.format(names=", ".join(bad)) if bad else "")
+        for w in (self._sum_sep1, self._sum_reports, self._sum_sep2):
+            w.setVisible(has)
+        self._sum_ok.setVisible(has and not bad)
+        self._sum_bad.setVisible(has and bool(bad))
+        self.problems_changed.emit(bad if has else [])
+
     def refresh_result(self) -> None:
         """결과 파일 경로·버튼 상태·가진 데이터 기간을 갱신한다(수집 직후·설정 변경 후)."""
+        self.update_summary()
         path = results.html_path()
         have = path.is_file()
         self._result.setText(str(path) if have else K.COLLECT_RESULT_NONE)

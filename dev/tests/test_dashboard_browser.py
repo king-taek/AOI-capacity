@@ -1263,7 +1263,7 @@ def test_overkill_tab_lists_devices_and_lot_row_opens_lot_tracking_with_colored_
         pg.click('[data-fk="nav:overkill"]')
         pg.wait_for_selector('main[data-key="view:overkill"]')
         assert pg.locator('[data-key="okd:AOI-1"]').count() == 1 and pg.locator('[data-key="okd:AOI-2"]').count() == 0
-        assert "상한 초과 1" in pg.inner_text('[data-key="okd:AOI-1"]')
+        assert "Max 1" in pg.inner_text('[data-key="okd:AOI-1"]')
         pg.click('[data-key="okd:AOI-1"] button.okl')
         pg.wait_for_selector('main[data-key="view:lot"]')
         assert "OVK-RDL4" in pg.inner_text("main")
@@ -1382,7 +1382,7 @@ def test_lot_search_list_never_scrolls_sideways(page_factory, tmp_path):
     try:
         pg.click('nav.nav button[data-fk="nav:lot"]')
         pg.wait_for_selector('main[data-key="view:lot"]')
-        for q in ["", "TB500", "LNGWAF", "AOI"]:
+        for q in ["", "TB500", "LNGWAF", "AOI", "LNGWAF00X LNGWAF09X NOPE"]:   # 마지막은 여러 개 찾기
             pg.fill('[data-in="lotQ"]', q)
             pg.wait_for_timeout(500)
             sw, cw = pg.eval_on_selector(".lotlist .lotscroll", "s => [s.scrollWidth, s.clientWidth]")

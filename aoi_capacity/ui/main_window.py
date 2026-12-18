@@ -192,6 +192,7 @@ class MainWindow(QMainWindow):
         self.collect_page.stop_requested.connect(self._stop_collect)
         self.collect_page.error.connect(lambda t, b: sheets.error(self, t, b))
         self.collect_page.devices_requested.connect(lambda: self.nav.set_current("devices"))
+        self.collect_page.problems_changed.connect(self.nav.set_problems)    # 12/16: 위 바 '문제 n대' = 상태 요약 줄과 같은 수
         self.overlay.cancel_requested.connect(self._stop_collect)
         self.devices_page.saved.connect(self.collect_page.refresh_plan)
         self.devices_page.error.connect(lambda t, b: sheets.error(self, t, b))
@@ -340,6 +341,7 @@ class MainWindow(QMainWindow):
             toast += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED_FULL
             done += i18n.KO.COLLECT_DONE_TOAST_PUBLISHED_FULL
         self.collect_page.append_log(toast)
+        self.collect_page.record_collect(result.reports_read, unreachable)   # 12/16: 제목 아래 상태 요약 줄 — 창을 다시 열어도 남는다
         self._refresh_last_collect()
         self.collect_page.show_done(done)
         for kind, wk, ok_dir in (("lot", "publish", result.published), ("full", "publish_full", result.published_full)):

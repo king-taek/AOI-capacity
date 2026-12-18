@@ -18,6 +18,8 @@ NAV_COLLECT = "수집"
 NAV_COLLECT_SUB = "지금 수집 · 결과 열기"
 NAV_LAST_COLLECT_FMT = "마지막 수집 {when}"
 NAV_LAST_COLLECT_NEVER = "아직 수집한 적 없음"
+NAV_PROBLEM_FMT = "문제 {n}대"                                     # 12/16 위 바 '장비 목록' 옆 배지 — 지난 수집에서 접근 못 한 장비 수
+NAV_PROBLEM_TIP_FMT = "지난 수집에서 접근 못 한 장비: {names}\n누르면 장비 목록으로 갑니다"
 
 # ── 공통 버튼 ──────────────────────────────────────────────────────────
 BTN_OK = "확인"
@@ -82,6 +84,18 @@ DEV_EMPTY_HINT = "장비가 없습니다. '행 추가' 또는 '예시 목록 불
 
 # ── 수집 ───────────────────────────────────────────────────────────────
 COLLECT_PAGE_TITLE = "수집"
+# 12/16 상태 요약 줄(수집 개편안 B 발전판) — 제목 아래 한 줄: 마지막 수집 · 읽은 Report · 접근 못 한 장비
+SUMMARY_LAST_FMT = "마지막 수집 {when}"
+SUMMARY_NEVER = "아직 수집한 적 없음"
+SUMMARY_JUST_NOW = "방금"
+SUMMARY_MIN_AGO_FMT = "{n}분 전"
+SUMMARY_HOUR_AGO_FMT = "{n}시간 전"
+SUMMARY_SEP = "·"
+SUMMARY_REPORTS_FMT = "읽은 Report {n}개"
+SUMMARY_REPORTS_TIP = "지난 수집에서 새로 읽은 Report 수 — 전에 읽은 것은 캐시에서 가져와 세지 않습니다"
+SUMMARY_UNREACHABLE_FMT = "접근 못 한 장비 {n}대"
+SUMMARY_UNREACHABLE_NONE = "모든 장비 접근함"
+SUMMARY_UNREACHABLE_TIP_FMT = "{names}\n누르면 장비 목록으로 갑니다"
 # 상황별 수집 카드(9/23 — "어떤 상황에 어떤 옵션을 눌러야 하는지 직관적으로"): 제목 · 이럴 때 · 무엇을 하나 · 걸리는 시간
 COLLECT_SEC_TROUBLE = "다른 수집 방법"
 COLLECT_SEC_HTML = "결과 파일만 다시 만들기"
@@ -229,7 +243,7 @@ SET_UTIL_DEFINITION = ("가동률 = (Scan + Rescan 시간) ÷ 24시간. 수집�
                        "('오늘' 은 수집 시각의 날짜 — 며칠 뒤 열어도 같은 숫자). Test LOT 은 전부 Test 로 분모에만 들어갑니다. "
                        "Rescan 은 같은 자재(Job · LOT · Wafer ID)의 앞선 시도가 Pass 였을 때만이고, Error·Skipped 뒤의 재시도는 Scan 입니다. "
                        "한 장비의 1분은 한 번만 셉니다 — INI 로 확실한 구간을 먼저 놓고, 배치 시작~종료의 남은 빈 시간을 INI 가 없는 Wafer 들이 나눠 갖습니다(팝업에 '배치 시각으로 추정' 표). "
-                       "Error 는 LOT 단위로 세고, Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백을 '에러 후 대기' 로 봅니다.")
+                       "Error 는 LOT 단위로 세고, Error 를 담은 배치가 끝난 뒤 다음 기록까지의 공백을 'Error 후 대기' 로 봅니다.")
 
 # ── 행 비고(data_issue) — 캐시의 `issue_codes` 를 출력 때 문장으로(C12 · collect.issue_text). 위치 인자 {0},{1} ──────────
 ISSUE_JOIN = "; "
@@ -446,9 +460,9 @@ MODE_BADGE_USUAL_ETA_FMT = "보통 {t}"
 MODE_BADGE_TARGET_ETA_FMT = "대상 {n}개 · {t}"
 ETA_BASIS_TIP = "이 PC 에서 지난 실행에 걸린 시간으로 계산한 값입니다."
 ETA_ROUGH_TIP = "아직 이 PC 의 실행 기록이 없어 대략 센 값입니다."
-CLI_HELP_HTML_ONLY = "수집하지 않고 가진 데이터(캐시)만으로 결과 HTML 을 다시 만든다(NAS 를 읽지 않음)"
-CLI_HELP_FROM = "결과 HTML 에 담을 첫날 YYYY-MM-DD(--html-only 와 함께, 비우면 처음부터)"
-CLI_HELP_TO = "결과 HTML 에 담을 끝날 YYYY-MM-DD(--html-only 와 함께, 비우면 끝까지)"
+CLI_HELP_HTML_ONLY = "수집하지 않고 가진 데이터(캐시)만으로 결과 파일을 다시 만든다(NAS 를 읽지 않음)"
+CLI_HELP_FROM = "결과 파일에 담을 첫날 YYYY-MM-DD(--html-only 와 함께, 비우면 처음부터)"
+CLI_HELP_TO = "결과 파일에 담을 끝날 YYYY-MM-DD(--html-only 와 함께, 비우면 끝까지)"
 CLI_HTML_ONLY_BAD_DATE_FMT = "날짜 형식이 틀립니다(YYYY-MM-DD): {value}"
 CLI_CONFIG_NOT_FOUND_FMT = "설정 파일을 찾을 수 없습니다: {path}"
 PREFS_BROKEN_FMT = "설정 파일을 읽지 못해 기본값으로 시작했습니다 — 원본: {path}"
@@ -531,6 +545,9 @@ OUTCOME_PARTIAL_DESC_FMT = "Report {reports}개 — 수집 끝에 한 번 더 �
 OUTCOME_PUBLISH_HEAD_FMT = "배포를 올리지 못함 · {what}"
 OUTCOME_PUBLISH_LOCKED_HEAD_FMT = "배포는 올렸지만 안내 파일을 못 바꿈 · {what}"
 OUTCOME_PUBLISH_LOCKED_DESC = "누가 안내 파일을 열고 있었습니다 — 다음 수집 때 다시 가리킵니다."
+OUTCOME_FUTURE_HEAD_FMT = "수정시각이 미래인 Report {n}개 · {names}"   # 12/16 D125(결정 19 · CORE-04)
+OUTCOME_FUTURE_DESC = "장비나 NAS 시계가 앞서 있는 것 같습니다 — 시계를 확인하세요. 수집 위치는 지금 시각까지만 옮겨 다른 Report 는 그대로 읽습니다."
+OUTCOME_FUTURE_TIP_FMT = "{device}: {n}개"
 OUTCOME_WHAT_JOIN = " · "
 OUTCOME_REPUBLISH = "다시 올리기"
 OUTCOME_REPUBLISHING = "다시 올리는 중…"

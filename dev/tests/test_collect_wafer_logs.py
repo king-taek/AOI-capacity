@@ -285,26 +285,27 @@ def test_all_never_exceeds_ten_zip_parts(tmp_path):
     assert len(list(out.glob("*_part*.zip"))) <= 10
 
 
-def test_encrypt_default_and_decode_round_trips(tmp_path):
+def test_all_mode_writes_plain_zip_and_old_enc_still_decodes(tmp_path):
+    """12/16 D125(결정 22): 암호화를 없앴다 — `--all` 은 그냥 zip 과 요약. 옛 .enc 는 `--decode` 로 계속 푼다."""
     nas = tmp_path / "nas"
     roots = _make_nas(nas, random.Random(4))
     out = tmp_path / "out"
     assert tool.main(["--all", "--roots", *map(str, roots), "--out", str(out), "--days", "100000", "--look-back", "100000"]) == 0
-    encs = sorted(out.glob("*_part*.zip.enc"))
-    assert encs and not list(out.glob("*_part*.zip"))         # 암호화가 기본 · 평문 zip 은 남기지 않는다
-    assert not list(out.glob("*_요약.txt"))                    # 평문 요약도 밖에 두지 않는다
-    with open(encs[0], "rb") as f:
-        assert f.read(8) == tool.ENC_MAGIC
-    dec = tmp_path / "dec"
-    assert tool.main(["--decode", *map(str, encs), "--out", str(dec)]) == 0
-    zips = sorted(dec.glob("*_part*.zip"))
-    assert len(zips) == len(encs)
+    zips = sorted(out.glob("*_part*.zip"))
+    assert zips and not list(out.glob("*.enc")) and list(out.glob("*_요약.txt"))
     names = []
     for z in zips:
-        with zipfile.ZipFile(z) as zf:                        # 풀린 zip 이 정상이고 묶음·요약이 들어 있다
+        with zipfile.ZipFile(z) as zf:
             assert zf.testzip() is None
             names += zf.namelist()
     assert "요약.txt" in names and any(n.endswith("/_묶음/WaferInfo.ini.txt") for n in names)
+    old = tmp_path / "old"
+    old.mkdir()
+    enc = old / (zips[0].name + ".enc")                                          # 옛 도구가 만든 파일
+    enc.write_bytes(tool.encrypt_bytes(zips[0].read_bytes(), tool._enc_secret()))
+    dec = tmp_path / "dec"
+    assert tool.main(["--decode", str(enc), "--out", str(dec)]) == 0
+    assert (dec / zips[0].name).read_bytes() == zips[0].read_bytes()
 
 
 def test_decode_rejects_wrong_key(tmp_path):
