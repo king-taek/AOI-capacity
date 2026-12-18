@@ -155,6 +155,7 @@ button{font:inherit;color:inherit}
 .fchip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--line-2);background:var(--accent-soft);color:var(--nav-on);font-size:12px;font-weight:600;cursor:pointer;max-width:320px}
 .fchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fbtn{width:30px;height:30px;border:1px solid transparent;background:none;border-radius:7px;cursor:pointer;color:var(--ink-3);display:inline-flex;align-items:center;justify-content:center;flex:none}
+.dlt{color:var(--ink-2);font-weight:600}
 .rowkey{display:flex;gap:12px;margin:3px 0 0;font-size:12px;color:var(--ink-3)}.rowkey span{display:inline-flex;align-items:center;gap:3px}.rowkey svg{width:12px;height:12px}
 .fbtn:hover{border-color:var(--line-2);color:var(--ink)}
 .fbtn.on{background:var(--accent-soft);color:var(--nav-on);border-color:transparent}
@@ -181,6 +182,10 @@ button{font:inherit;color:inherit}
 /* 24시간 막대: 기록 없는 날은 막대 대신 빗금 트랙 + '기록 없음'(쉰 것과 모르는 것을 모양으로 나눈다), 아직 오지 않은 시간은 흰 바탕 + 점선 테두리(UTIL-13) */
 .nobar{display:flex;align-items:center;justify-content:center;height:20px;border-radius:10px;background:repeating-linear-gradient(135deg,var(--surface-2) 0 5px,var(--off) 5px 7px);font-size:12px;font-weight:600;color:var(--ink-3);letter-spacing:.02em}
 .fut{position:absolute;top:0;bottom:0;right:0;background:var(--surface);border:1px dashed #AEB9C5;border-top-right-radius:inherit;border-bottom-right-radius:inherit;pointer-events:none}
+/* U8: 색만으로 가르지 않게 — Rescan 은 빗금, Error 후 대기는 점무늬(막대 · 범례 같은 무늬) */
+.segpat{position:absolute;top:0;bottom:0;pointer-events:none}
+.segpat.k4,.legend i.gloss.pk4{background-image:repeating-linear-gradient(135deg,color-mix(in srgb,var(--accent-deep) 45%,transparent) 0 1.5px,transparent 1.5px 5px)}
+.segpat.k3,.legend i.gloss.pk3{background-image:radial-gradient(color-mix(in srgb,var(--err-ink) 60%,transparent) 1px,transparent 1.4px);background-size:4px 4px}
 .legend i.futsw{background:var(--surface);border:1px dashed #AEB9C5;width:9px;height:9px}.legend i.nosw{background:repeating-linear-gradient(135deg,var(--surface-2) 0 3px,var(--prev) 3px 4px)}
 .nosep{margin:0;padding:7px 18px 5px;font-size:12px;font-weight:600;color:var(--ink-3);border-top:1px dashed var(--line);background:var(--row)}
 .cards>div{transition:background-color .2s}.cards>div:hover{background:var(--row)}
@@ -343,10 +348,11 @@ main{max-width:1420px;margin:0 auto;padding:22px 24px 90px}
 .mdev{display:grid;grid-template-columns:96px 1fr 1fr 1.3fr 70px;gap:10px;align-items:center;padding:7px 18px;border-top:1px solid var(--fill);font-size:13px}
 .mdev .r{text-align:right;word-break:keep-all}.mdev .nn{font-size:12px;color:var(--ink-3);margin-left:6px}.mdev.head{background:var(--row);font-size:12px;font-weight:600;color:var(--ink-3)}
 @media (max-width:600px){.mdev{grid-template-columns:62px 1fr 1fr 1.2fr;padding:7px 12px;gap:8px}.mdev>:nth-child(5){display:none}.mdev .nn{display:block;margin:0}}
-.rcprow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"rn rw" "rb rb" "rc rl";row-gap:5px;column-gap:10px;padding:10px 12px}
+.rcprow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"rn rw" "rj rj" "rb rb" "rc rl";row-gap:5px;column-gap:10px;padding:10px 12px}
 .rcprow .rc{grid-area:rc;display:flex;gap:10px;font-size:12px;color:var(--ink-3);white-space:nowrap;overflow:hidden}.rcprow .rc span{display:inline-flex;align-items:center;gap:4px}.rcprow .rc b{font-weight:600;color:var(--ink-2)}.rcprow .rl{grid-area:rl;text-align:right;font-size:12px;color:var(--ink-3)}
 .mbar.lbar{height:14px;border-radius:4px}.mbar.lbar i{display:flex;align-items:center;justify-content:center;overflow:hidden}.mbar.lbar b{font-size:12px;font-weight:700;font-style:normal;color:var(--surface);letter-spacing:.01em}.mbar.lbar b.dk{color:#3E4852}
-.rcprow .rn{grid-area:rn;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rcprow .rw{grid-area:rw;text-align:right;font-size:13px}
+.rcprow .rn{grid-area:rn;font-size:13px;font-weight:600;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.rcprow .rj{grid-area:rj;font-size:12px;color:var(--ink-3);font-family:var(--mono,inherit);overflow-wrap:anywhere;margin-top:-3px}.rcprow .rw{grid-area:rw;text-align:right;font-size:13px}
 .rcprow .rb{grid-area:rb;align-self:center}.rcprow .rp{grid-area:rp;text-align:right;font-size:12px;color:var(--ink-3);min-width:58px}
 .mbar{display:flex;width:100%;border-radius:3px;overflow:hidden;background:var(--line-3)}.mbar i{display:block;height:100%}.mbar i+i{border-left:1px solid var(--surface)}
 .rcplegend{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:7px 12px;border-bottom:1px solid var(--line-3);font-size:12px;color:var(--ink-3)}.rcplegend span{display:inline-flex;align-items:center;gap:5px}.rcplegend .r{margin-left:auto}
@@ -1601,6 +1607,7 @@ const S={
     for(const g of s){const L=j[j.length-1];if(L&&L.k===g.k&&g.k!==3&&g.a-L.b<=8&&!s.some(o=>o!==g&&o.a>=L.b&&o.b<=g.a&&o.k!==g.k))L.b=Math.max(L.b,g.b);else j.push({...g});}
     return j;},   /* 모델이 1분 단위로 배타 배정한 seg(0 Scan · 1 Error · 2 Test · 3 대기 · 4 Rescan)를 그대로 — 같은 종류의 8분 이하 틈만 시각적으로 잇는다(수치 불변) */
   den(t){return t&&t.den!=null?t.den:1440;},
+  patHtml(t){if(!t)return"";return S.segsOf(t).filter(s=>s.k===4||s.k===3).map(s=>`<i class="segpat k${s.k}" style="left:${(s.a/14.4).toFixed(3)}%;width:${((s.b-s.a)/14.4).toFixed(3)}%" aria-hidden="true"></i>`).join("");},
   bar(t){if(!t)return"none";
     let st=[],pos=0;
     for(const s of S.segsOf(t)){const A=s.a/14.4,B=s.b/14.4;const col=SEGC[s.k];
@@ -2287,18 +2294,21 @@ function homeHtml(){
     return `${nNo&&no&&(i===0||!S.noRec(sorted[i-1].t))?`<p class="nosep" data-key="nosep">기록 없음 ${nNo}대</p>`:""}<button class="rowbtn" data-key="slot:${i}" data-row="dev:${esc(x.n)}" data-h="${h(S.open(x.n,undefined,true))}" data-fk="dev:${esc(x.n)}" title="${esc(x.n)} 하루 상세 팝업 열기${es?" · INI 가 없는 "+x.t.ne+"장은 Report 배치 창의 빈 시간으로 추정했습니다":""}" style="min-height:44px">
       <span style="display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis"><span data-tx>${esc(x.n)}</span>${collectChip(x.n)}</span></span>
       <span class="num" style="text-align:right;font-size:15px;font-weight:600;color:${u===null?"#5A6673":"#0F151C"}">${u===null?`<span data-tx>—</span>`:`<span ${txn(u,"pct")}>${Math.round(u)}%</span>`}</span>
-      ${no?`<span class="nobar" data-bar="${day}|${esc(x.n)}">기록 없음</span>`:`<span data-bar="${day}|${esc(x.n)}" style="display:block;position:relative;height:20px;border-radius:10px;background:var(--off);overflow:hidden;background-image:${S.bar(x.t)}">${futHtml(x.t)}</span>`}
+      ${no?`<span class="nobar" data-bar="${day}|${esc(x.n)}">기록 없음</span>`:`<span data-bar="${day}|${esc(x.n)}" style="display:block;position:relative;height:20px;border-radius:10px;background:var(--off);overflow:hidden;background-image:${S.bar(x.t)}">${futHtml(x.t)}${S.patHtml(x.t)}</span>`}
       <span class="num" style="text-align:right;font-size:13px;color:var(--ink-2)">${x.t&&x.t.e?`<span ${txn(x.t.e,"n")}>${x.t.e}건</span>`:`<span data-tx>—</span>`}</span>
       <span class="chev" style="text-align:right;color:var(--ink-3);font-size:15px">›</span></button>`;}).join("");
+  /* 12/18 U7: 평균 가동률 옆에 전날 대비(같은 장비 목록 · 같은 계산). 전날이 없거나 하루 전체가 아닌 날이면 적지 않는다 — 목표 숫자는 정하지 않았다(사용자 고름: 어제 대비만) */
+  const AD=D.allDays||D.days||[],pIdx=AD.indexOf(day),pDay=pIdx>0?AD[pIdx-1]:null,
+    pu=pDay&&!(D.partialDays&&D.partialDays.includes(pDay))?S.fleetUtil(pDay,devs):null;
   const fu=S.fleetUtil(day,devs),xM=items.reduce((a,b)=>a+(b.t?b.t.x:0),0),sM=items.reduce((a,b)=>a+(b.t?b.t.s:0),0);
   return `<section class="cards">
-      <div><p class="k">평균 가동률</p><p class="v num">${fu===null?"—":cnt(fu,1)+"<small>%</small>"}</p>${isToday?`<p class="s" title="수집한 날이라 0시부터 모든 장비의 마지막 기록까지를 분모로 씁니다">오늘 0시부터 마지막 기록까지</p>`:""}${D.partialDays&&D.partialDays.includes(day)?`<p class="s" style="color:var(--warn)">보관 기간 첫날 — 수집 창이 도중에 시작해 하루 전체가 아닙니다</p>`:""}<p class="s">기록 있는 ${items.length-q.no}대 평균${q.no?` · 기록 없음 ${q.no}대 제외`:""}</p>${q.ne?`<p class="s" title="INI(시각 기록)가 없어 Report 배치 창의 빈 시간을 나눠 가진 Wafer">배치 시간으로 센 값 ${q.ne.toLocaleString("ko-KR")}장 / ${q.w.toLocaleString("ko-KR")}장</p>`:""}</div>
+      <div><p class="k">평균 가동률</p><p class="v num">${fu===null?"—":cnt(fu,1)+"<small>%</small>"}</p>${fu!==null&&pu!==null?(()=>{const d=fu-pu,a=Math.abs(d)<0.05;return `<p class="s dlt" data-key="util:prev">전날(${md(pDay)}) ${pu.toFixed(1)}%${a?"와 같음":"보다 "+(d>0?"▲ ":"▼ ")+Math.abs(d).toFixed(1)+"%p"}</p>`;})():""}${isToday?`<p class="s" title="수집한 날이라 0시부터 모든 장비의 마지막 기록까지를 분모로 씁니다">오늘 0시부터 마지막 기록까지</p>`:""}${D.partialDays&&D.partialDays.includes(day)?`<p class="s" style="color:var(--warn)">보관 기간 첫날 — 수집 창이 도중에 시작해 하루 전체가 아닙니다</p>`:""}<p class="s">기록 있는 ${items.length-q.no}대 평균${q.no?` · 기록 없음 ${q.no}대 제외`:""}</p>${q.ne?`<p class="s" title="INI(시각 기록)가 없어 Report 배치 창의 빈 시간을 나눠 가진 Wafer">배치 시간으로 센 값 ${q.ne.toLocaleString("ko-KR")}장 / ${q.w.toLocaleString("ko-KR")}장</p>`:""}</div>
       <div><p class="k" title="같은 LOT 에서 같은 유형이 여러 번 나도 1건으로 셉니다">Error</p><p class="v num">${cnt(items.reduce((a,b)=>a+(b.t?b.t.e:0),0))}<small>건</small></p><p class="s" title="Error 대기 = Error 시간 + Error 후 대기 — Error 탭 · TB500 · Kendall 탭과 같은 이름 · 같은 숫자">Error 대기 ${hm(xM+sM)}${xM+sM?` (Error ${hm(xM)} + Error 후 대기 ${hm(sM)})`:""}</p></div>
     </section>
     ${missedHtml()}
     <div class="bar-h"><h2>${isToday?"오늘의 가동률":dayName(day)+" 가동률"}</h2><span class="scope-badge" data-key="scope">${scopeBadge("home")}</span><div class="spacer"></div>${S.filterSegs("home")}${segHtml(sorts)}</div>
     <div class="panel homelist" data-listsig="${state.view}|${state.floor}|${state.maker}|${state.sort}|${day}">
-      <div class="legend"><span><i class="gloss" style="background-color:${RUN}"></i>Scan</span><span><i class="gloss" style="background-color:${DUP}"></i>Rescan</span><span><i class="gloss" style="background-color:${TEST}"></i>Test</span><span><i class="gloss" style="background-color:${ERR}"></i>Error</span><span><i class="gloss" style="background-color:${STOP}"></i>Error 후 대기</span><span><i class="gloss" style="background-color:${IDLE}"></i>대기</span>${isToday?`<span><i class="futsw"></i>아직 오지 않은 시간</span>`:""}${q.no?`<span><i class="nosw"></i>기록 없음</span>`:""}</div>
+      <div class="legend"><span><i class="gloss" style="background-color:${RUN}"></i>Scan</span><span><i class="gloss pk4" style="background-color:${DUP}"></i>Rescan</span><span><i class="gloss" style="background-color:${TEST}"></i>Test</span><span><i class="gloss" style="background-color:${ERR}"></i>Error</span><span><i class="gloss pk3" style="background-color:${STOP}"></i>Error 후 대기</span><span><i class="gloss" style="background-color:${IDLE}"></i>대기</span>${isToday?`<span><i class="futsw"></i>아직 오지 않은 시간</span>`:""}${q.no?`<span><i class="nosw"></i>기록 없음</span>`:""}</div>
       <div class="thead"><span>장비</span><span style="text-align:right">가동률</span>${ticksHtml()}<span style="text-align:right">Error</span><span></span></div>
       ${rowsH||`<p class="empty">${state.floor==="all"&&state.maker==="all"?"이 파일에 장비가 없습니다.":"이 조건(층 · 장비 종류)에 맞는 장비가 이 파일에 없습니다."}</p>`}
     </div>`;
@@ -2675,7 +2685,7 @@ function devPopupHtml(){
       ${den<1440?`<p style="margin:0 0 12px;font-size:12px;color:var(--ink-3)">수집한 날이라 00:00 ~ ${clock(den)}(모든 장비의 마지막 기록)까지를 분모로 씁니다.</p>`:""}
       <div class="bar-h" style="margin-bottom:10px"><h3 style="margin:0">LOT ${all.length}개</h3><span style="font-size:13px;color:var(--ink-3)">${shown.length?(fold?"LOT 이 많아 이름표는 Error·Test·선택 LOT 만 — 막대를 누르면 어느 LOT 이든 봅니다":"막대나 이름표를 누르면 그 LOT 을 봅니다"):""}</span><div class="spacer"></div>${segHtml(lotFilters)}</div>
       <div style="position:relative;height:16px;margin-bottom:4px">${ticksHtml()}</div>
-      <div data-bar="${mDay}|${esc(mDev)}" style="position:relative;height:36px;border-radius:18px;background:var(--off);overflow:hidden;background-image:${S.bar(t)}">${futHtml(t)}
+      <div data-bar="${mDay}|${esc(mDev)}" style="position:relative;height:36px;border-radius:18px;background:var(--off);overflow:hidden;background-image:${S.bar(t)}">${futHtml(t)}${S.patHtml(t)}
         ${hits.map(Hh=>`<button class="hit" data-h="${h(Hh.pick)}" title="${esc(Hh.title)}" style="left:${Hh.l}%;width:${Hh.w}%;background:${Hh.on?"rgba(46,107,168,.22)":"transparent"};box-shadow:${Hh.on?"inset 0 0 0 2px var(--nav-on)":"none"}"></button>`).join("")}</div>
       <div data-sig="${esc(mDev)}|${mDay}|${state.lotFilter}" data-callw="${W}" style="position:relative;margin-top:0;height:${calloutH}px">
         ${callouts.map(c=>`<span style="position:absolute;left:${c.x}%;top:-18px;width:1px;height:18px;background:${c.on?"#0F151C":"rgba(255,255,255,.85)"};z-index:2"></span><span style="position:absolute;left:${c.x}%;top:-20px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:${c.dot};box-shadow:0 0 0 1.5px var(--surface);z-index:3"></span><span style="position:absolute;left:${c.x}%;top:0;width:1px;height:${c.h}px;background:${c.on?"#2E6BA8":"#D5DDE5"}"></span>
@@ -3856,9 +3866,12 @@ function rcpHtml(){
   const noMatch=!!Q&&!list.length;   /* 10/6 handoff C7: 검색 결과 0개면 이전 상세를 검색 결과처럼 두지 않는다 */
   let SF=noMatch?undefined:(selG!=null?fam.get(rcpFamKey(selG)):undefined);if(!SF&&list.length)SF=list[0];
   const pickF=F=>{const gi=biggest(F);return ()=>setState({rcpSel:leadOf(gi),rcpJob:null});};
+  /* U6: 묶음 이름과 다른 실제 Job 이름은 title 에만 두지 않고 이름 아래 한 줄로 보인다(3개까지 + 외 N개) */
+  const rcpJobsLine=(F,nm)=>{const js=[...new Set([...F.gs.keys()].map(g=>String(D.pool.job[D.jobGroups[g].l]||"")))].filter(Boolean),sm=j=>j.replace(/[_\s]+/g," ").trim()===String(nm).trim();
+    return js.length&&!js.every(sm)?`<span class="rj">${esc(js.slice(0,3).join(" · "))}${js.length>3?` 외 ${js.length-3}개`:""}</span>`:"";};
   const listH=list.slice(0,40).map((F,i)=>{const on=SF&&F.k===SF.k,gi=titleG(F),nm=rcpFamName(gi),al=rcpAl(gi),t=F.c.M+F.c.S;
     return `<button class="rowbtn rcprow ${on?"on":""}" data-key="slot:${i}" data-row="rcp:${esc(F.k)}" data-h="${h(pickF(F))}" aria-pressed="${!!on}" title="${esc([...F.gs.keys()].map(g=>D.pool.job[D.jobGroups[g].l]).join("\n"))}">
-      <span class="rn" style="${al?"":"font-family:"+MONO}">${esc(nm)}</span><span class="num rw">${F.w.toLocaleString("ko-KR")}</span>
+      <span class="rn" style="${al?"":"font-family:"+MONO}">${esc(nm)}</span><span class="num rw">${F.w.toLocaleString("ko-KR")}</span>${rcpJobsLine(F,nm)}
       <span class="rb">${listBar(F)}</span><span class="rc">${["M","S","U"].filter(k=>F.c[k]).map(k=>`<span><i class="sw" style="background-color:${MODE_C[k]}"></i>${nmK(k,F.pi)} <b class="num">${f0(F.c[k])}</b></span>`).join("")||`<span>판정 전</span>`}</span><span class="rl num">${f0(F.l.size)} LOT</span></button>`;}).join("")||`<p class="empty">${Q?"검색 결과 0개":"이 기간에 맞는 레시피가 없습니다"}</p>`;
   let detail=`<div class="panel recipe-empty" data-key="rcp:empty-detail"><h3>${fam.size?"왼쪽에서 레시피를 고르세요":"이 기간에 맞는 레시피가 없습니다"}</h3></div>`;
   if(noMatch){const L=_rcpLast,there=L&&fam.has(L.k);
