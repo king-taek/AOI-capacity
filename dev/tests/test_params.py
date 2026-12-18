@@ -61,7 +61,11 @@ def test_build_meta_majority_diff_every_label_zone_names_and_history():
     items = {P[it[0]]: it for z in groups["Recipe 동작"][2] for it in z[2]}
     assert P[items["AutoFocusEvery"][3]] == "Wafer" and P[items["CleanReferenceEvery"][3]] == "Lot"     # 숫자 대신 글자(Q10)
     thr = items["Threshold"]
-    assert P[thr[1]] == "um" and P[thr[3]] == "5" and thr[4] == {}            # 최신(AOI-3 은 y.htm 에서 5 로 돌아옴)
+    assert P[thr[1]] == "um" and P[thr[3]] == "5"                             # 기준값 = 장비별 최신의 다수(AOI-3 은 y.htm 에서 5 로 돌아옴)
+    # v3(12/12): 옛 LOT 도 담는다 — 같은 설정은 한 변형(AOI-1 · AOI-2 · AOI-3 의 y.htm = 0번), AOI-3 의 x.htm 만 7 인 1번 변형
+    assert J["nv"] == 2 and [l[2] for l in J["l"]] == [0, 0, 0] and {k: P[v] for k, v in thr[4].items()} == {"1": "7"}
+    ix = params.unpack(params.build_meta(st)["ix"])                             # 스캔 목록은 색인에만(시각 · 장비 순)
+    assert [(r[0][5:10], ix["pool"][r[1]], r[6]) for r in ix["s"]] == [("10-01", "AOI-1", 0), ("10-01", "AOI-2", 0), ("10-01", "AOI-3", 1), ("10-02", "AOI-3", 0)]
     [ev] = J["h"]
     assert ev[1] == 2 and [[P[c[1]], P[c[2]]] for c in ev[3]] == [["7", "5"]]
 
@@ -258,3 +262,74 @@ def test_third_recipe_zones_are_read_and_get_their_own_group(tmp_path):
     assert st["snaps"]["dev:AOI-1|a.htm"]["rn"] == ["Align", "x20", "x10"]
     J, P = _meta(st)
     assert "Zones — x10" in {P[g[0]] for g in J["g"]}
+
+
+def test_v3_keeps_every_scan_with_lot_and_scanresult_folder_and_an_index():
+    """12/12 비교 대상 고르기: Job 몸통은 모든 스캔(Lot · 폴더 · 변형)을, 색인 ix 는 전 Job 스캔을 담는다. 같은 파일 묶음은 장비가 달라도 한 변형."""
+    st = params.empty_store()
+    rec = lambda thr: params.snapshot({"Recipe.ini": f"[General]\nThreshold[um]={thr}\n".encode()})
+    scans = [("AOI-1", "J_6321_L1_01-Dec-26_(08.00.00)_BatchReport.htm", "2026-12-01 08:00", "5"),
+             ("AOI-1", "J_6321_L2_02-Dec-26_(08.00.00)_BatchReport.htm", "2026-12-02 08:00", "7"),
+             ("AOI-2", "J_6321_L1_03-Dec-26_(08.00.00)_BatchReport.htm", "2026-12-03 08:00", "5")]
+    for dev, rep, t, thr in scans:
+        params.put(st, f"dev:{dev}|{rep}", dev=dev, job="J", setup="6321", t=t, report=rep, files=rec(thr))
+    info = {("AOI-1", scans[0][1]): ("L1", "Scanresult_Back up_261130")}
+    m = params.build_meta(st, report_info=info)
+    assert m["v"] == 3 and m["jobs"][0]["c"] == 3
+    J = params.unpack(m["jobs"][0])
+    P = J["pool"]
+    assert J["nv"] == 2                                                         # 5 · 7 — AOI-1 L1 과 AOI-2 는 같은 변형
+    ix = params.unpack(m["ix"])
+    IP = ix["pool"]
+    s = [(t, IP[dp], IP[lp], IP[sp], v) for t, dp, _ji, _r, lp, sp, v in ix["s"]]
+    assert s == [("2026-12-01 08:00", "AOI-1", "L1", "Scanresult_Back up_261130", s[2][4]),
+                 ("2026-12-02 08:00", "AOI-1", "L2", "", s[1][4]),                  # 행이 없으면 Lot 은 Report 이름에서, 폴더는 지금
+                 ("2026-12-03 08:00", "AOI-2", "L1", "", s[2][4])]
+    assert s[0][4] == s[2][4] != s[1][4]
+    it = J["g"][0][2][0][2][0]                                                   # Threshold
+    val = lambda v: P[it[4][str(v)]] if str(v) in it[4] else P[it[3]]           # 변형 값 = 다른 값(x) 아니면 기준값
+    assert [val(r[4]) for r in s] == ["5", "7", "5"]
+    assert {r[2] for r in ix["s"]} == {0} and "s" not in J                    # Job 번호 · 몸통에는 스캔 목록이 없다(크기)
+    assert J["g"][0][2][0][3] == P.index("Recipe.ini")                          # zone 의 파일 — 다른 파일의 같은 zone 이름을 가른다
+
+
+def test_lot_fallback_strips_job_and_setup_even_with_four_digit_parts_in_the_job():
+    rep = "JOB_0001_CU_x5_6321_AQ1234.1_12-Dec-26_(10.00.00)_BatchReport.htm"
+    assert params.lot_of_report(rep, "JOB_0001_CU_x5", "6321") == "AQ1234.1"
+    assert params.lot_of_report("TB500 RDL_6321_L9.1_01-Dec-26_(08.00.00)_BatchReport.htm".replace(" ", ""), "TB500 RDL", "6321") == "L9.1"
+    assert params.lot_of_report("J_6321_L2_02-Dec-26_(08.00.00)_BatchReport.htm") == "L2"
+    assert params.lot_of_report("weird.htm", "J", "6321") == ""
+    assert params.lot_of_report("TB500 RDL_6321_0001_L3_01-Dec-26_(08.00.00)_BatchReport.htm", "TB500 RDL", "6321") == "0001_L3"   # 12/16: 원문(공백 그대로) Job 도 뗀다
+
+
+def test_build_meta_takes_the_lot_from_the_file_name_when_the_row_lot_is_empty():
+    """12/16 2회차 검토: 행에 Lot 이 비었으면 파일 이름에서 — 폴더는 행의 것."""
+    st = params.empty_store()
+    rep = "J_6321_L7_01-Dec-26_(08.00.00)_BatchReport.htm"
+    params.put(st, "dev:AOI-1|" + rep, dev="AOI-1", job="J", setup="6321", t="2026-12-01 08:00", report=rep,
+               files=params.snapshot({"Recipe.ini": b"[General]\nThreshold=5\n"}))
+    m = params.build_meta(st, report_info={("AOI-1", rep): ("", "Scanresult_Back up")})
+    ix = params.unpack(m["ix"])
+    P = ix["pool"]
+    assert [P[ix["s"][0][4]], P[ix["s"][0][5]]] == ["L7", "Scanresult_Back up"]
+
+
+def test_params_for_range_keeps_scans_in_range_plus_the_one_before_per_job_and_device():
+    st = params.empty_store()
+    rec = params.snapshot({"Recipe.ini": b"[General]\nThreshold[um]=5\n"})
+    for dev, day in (("AOI-1", "11-01"), ("AOI-1", "11-20"), ("AOI-1", "12-05"), ("AOI-2", "11-15"), ("AOI-2", "11-25")):
+        params.put(st, f"dev:{dev}|{day}", dev=dev, job="J", setup="", t=f"2026-{day} 08:00", report=f"{day}.htm", files=rec)
+    params.put(st, "dev:AOI-3|old", dev="AOI-3", job="OLD", setup="", t="2026-10-01 08:00", report="old.htm", files=rec)
+    ix = params.unpack(collect.params_for_range(st, "2026-12-01", "2026-12-12")["ix"])
+    assert sorted((ix["pool"][r[1]], ix["pool"][r[3]]) for r in ix["s"]) == [("AOI-1", "11-20.htm"), ("AOI-1", "12-05.htm"), ("AOI-2", "11-25.htm")]
+
+
+def test_report_info_takes_lot_and_backup_folder_from_exact_rows():
+    rows = [{"device": "AOI-1", "kind": "", "report": "a.htm", "lot": "L1", "ini_match": "EXACT",
+             "issue_codes": collect.issue_field([(collect.ISSUE_FOUND_IN_BACKUP, "Scanresult_Back up_261120")])},
+            {"device": "AOI-1", "kind": "", "report": "b.htm", "lot": "L2", "ini_match": "EXACT", "issue_codes": ""},
+            {"device": "AOI-1", "kind": "idle", "report": "c.htm", "lot": "X", "ini_match": "", "issue_codes": ""}]
+    got = collect.params_report_info(rows)
+    assert got[("AOI-1", "a.htm")] == ("L1", "Scanresult_Back up_261120")
+    assert got[("AOI-1", "b.htm")] == ("L2", "")
+    assert ("AOI-1", "c.htm") not in got

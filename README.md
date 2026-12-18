@@ -199,7 +199,7 @@ QT_QPA_PLATFORM=offscreen python -m pytest -q -m browser              # Playwrig
 빌드(Windows + 인터넷):
 
 ```
-python scripts\build.py portable        # run_aoi.bat + python 런타임 · 라이브러리 + app\  (dist\AOI_Capacity)
+python scripts\build.py                 # 번호 1 = 배포 폴더(run_aoi.bat + python 런타임 · 라이브러리 + app\, dist\AOI_Capacity) · 2 = 검증만
 python scripts\make_release_zip.py
 ```
 

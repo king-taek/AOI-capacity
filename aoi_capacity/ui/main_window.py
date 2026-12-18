@@ -3,7 +3,8 @@
 ★ 이 프로그램은 **수집 전용**이다. 결과 화면은 앱 안에 없다 — 수집이 만든 HTML 한 장을 사용자가
   더블클릭해서 본다(QtWebEngine·로컬 서버 없음). 수집 페이지의 '결과 화면 열기' 는 편의 버튼일 뿐이다.
 
-- 수집은 `CollectorWorker`(QThread) 로 돌리고 창 위에 `LoadingOverlay` 를 덮는다. 시그널마다 토큰을 비교해
+- 수집은 `CollectorWorker`(QThread) 로 돌리고 수집 화면 안 진행 6단계 표(12/17 — 예전엔 창 위 `LoadingOverlay`)로 보인다.
+  덮개는 업데이트 적용에만 쓴다. 시그널마다 토큰을 비교해
   옛 실행의 늦은 신호는 버린다. 취소·실패 시 이전 결과는 그대로다. 자동 주기 수집은 없다(수동 실행만).
 - 업데이트 확인은 `utils.updater` 를 지연 import 한다(M4 에서 추가). 모듈이 없어도 앱은 정상 동작한다.
   시작할 때 한 번(새 버전이면 묻는다) + 켜 둔 동안 `UPDATE_RECHECK_MS` 마다 조용히(10/24) — 실행 중 확인은 창을 띄우지 않고
@@ -193,7 +194,6 @@ class MainWindow(QMainWindow):
         self.collect_page.error.connect(lambda t, b: sheets.error(self, t, b))
         self.collect_page.devices_requested.connect(lambda: self.nav.set_current("devices"))
         self.collect_page.problems_changed.connect(self.nav.set_problems)    # 12/16: 위 바 '문제 n대' = 상태 요약 줄과 같은 수
-        self.overlay.cancel_requested.connect(self._stop_collect)
         self.devices_page.saved.connect(self.collect_page.refresh_plan)
         self.devices_page.error.connect(lambda t, b: sheets.error(self, t, b))
         self.devices_page.message.connect(self.flash_status)
@@ -270,8 +270,10 @@ class MainWindow(QMainWindow):
         _LIVE_COLLECTORS[tok] = w
         self._worker = w
         self.collect_page.set_running(True)
-        self.overlay.show_overlay(self.collect_page.mode_title(), cancelable=True)
-        self.overlay.set_devices(names)
+        # 12/17 진행 6단계 표: 수집은 덮개 대신 수집 화면 안에서 진행을 보인다(개편안 B 발전판). 덮개가 하던 잠금 중
+        # 장비 목록 고치기만 따로 막는다 — 수집 화면의 단추 · 입력은 set_running 이 이미 잠근다. 업데이트는 덮개 그대로.
+        self.collect_page.progress_start()
+        self._lock_devices(True)
         log.info("collect start token=%s full=%s backfill=%s recover=%s devices=%s", tok, full, backfill, recover, len(names))
         w.start()
 
@@ -286,7 +288,7 @@ class MainWindow(QMainWindow):
     def _stop_collect(self) -> None:
         if self.is_collecting() and self._worker is not None:
             late = getattr(self._worker, "phase", "collect") in ("html", "publish")   # 12/13 L2: 이 단계는 화면을 마저 만든다 — 그렇게 말한다
-            self.overlay.set_stopping(i18n.KO.LOADING_STOPPING_NOTE_FINISH if late else "")
+            self.collect_page.progress_stopping(i18n.KO.LOADING_STOPPING_NOTE_FINISH if late else "")
             self._worker.stop()
 
     def _is_current(self, token: int) -> bool:
@@ -301,14 +303,13 @@ class MainWindow(QMainWindow):
 
     def _on_collect_progress(self, token: int, done: int, total: int, phase: str) -> None:
         if self._is_current(token):
-            self.overlay.set_progress(done, total, phase)
+            self.collect_page.progress(done, total, phase)
 
     def _on_collect_device(self, token: int, name: str, state: str, detail: str) -> None:
         if not self._is_current(token):
             return
-        self.overlay.set_device_state(name, state)
         if state == "error":                              # 11/25 QT-06: 장비 오류는 빨간 한 줄로 — 흐린 '지금 읽는 것' 줄에 섞지 않는다
-            self.overlay.set_device_error(name)
+            self.collect_page.progress_device_error(name)
             if detail:
                 log.info("device error %s: %s", name, detail)
 
@@ -316,9 +317,15 @@ class MainWindow(QMainWindow):
         if self._is_current(token):
             self.collect_page.append_log(line)
 
-    def _finish_collect(self, token: int) -> None:
+    def _lock_devices(self, on: bool) -> None:
+        """수집하는 동안 장비 목록을 고치지 못하게(예전엔 덮개가 막았다) — 보기 · 이동은 그대로."""
+        self.devices_page.setEnabled(not on)
+        self.devices_page.setToolTip(i18n.KO.PROGRESS_DEVICES_LOCKED_TIP if on else "")
+
+    def _finish_collect(self, token: int, how: str = "done") -> None:
         self._release_worker(token)
-        self.overlay.hide_overlay()
+        self._lock_devices(False)
+        self.collect_page.progress_finish(how)
         self.collect_page.set_running(False)
 
     def _on_collect_done(self, token: int, result: CollectResult) -> None:
@@ -364,7 +371,7 @@ class MainWindow(QMainWindow):
             return
         w = _LIVE_COLLECTORS.get(token)
         info = dict(getattr(w, "failure", None) or {})
-        self._finish_collect(token)
+        self._finish_collect(token, "failed")
         log.error("collect failed: %s", message)
         self.collect_page.append_log(message)
         if self._close_when_done:
@@ -390,7 +397,7 @@ class MainWindow(QMainWindow):
         if not self._is_current(token):
             self._release_worker(token)
             return
-        self._finish_collect(token)
+        self._finish_collect(token, "stopped")
         self.collect_page.set_status(i18n.KO.COLLECT_CANCELLED_TOAST)
         self.collect_page.append_log(i18n.KO.COLLECT_CANCELLED_TOAST)
 

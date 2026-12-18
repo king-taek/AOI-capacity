@@ -97,7 +97,7 @@ SUMMARY_UNREACHABLE_FMT = "접근 못 한 장비 {n}대"
 SUMMARY_UNREACHABLE_NONE = "모든 장비 접근함"
 SUMMARY_UNREACHABLE_TIP_FMT = "{names}\n누르면 장비 목록으로 갑니다"
 # 상황별 수집 카드(9/23 — "어떤 상황에 어떤 옵션을 눌러야 하는지 직관적으로"): 제목 · 이럴 때 · 무엇을 하나 · 걸리는 시간
-COLLECT_SEC_TROUBLE = "다른 수집 방법"
+COLLECT_MODES_TITLE = "수집 방법"                                    # 12/17 수집 방법 한 줄 목록의 머리(예전 접힌 '다른 수집 방법' 은 없앰)
 COLLECT_SEC_HTML = "결과 파일만 다시 만들기"
 COLLECT_SEC_DEV = "조사 도구"
 COLLECT_SEC_SETTINGS = "설정"
@@ -202,6 +202,21 @@ PUBLISH_WHAT_LOT = "AOI LOT"   # 수집 창의 배포 이름은 바로가기 이
 PUBLISH_WHAT_FULL = "전체"
 COLLECT_PHASE_WRITE = "화면 만드는 중"
 COLLECT_PHASE_DONE = "완료"
+# 12/17 수집 진행 6단계 표(개편안 B 발전판) — 수집 중 덮개 대신 수집 화면 안에서 단계를 보여 준다(ui/progress_steps.py)
+PROGRESS_TITLE = "진행"
+PROGRESS_STEP_DEVICES = "장비 목록 확인"
+PROGRESS_STEP_FIND = "새 Report 찾기"
+PROGRESS_STEP_READ = "Report 읽기"
+PROGRESS_STEP_SAVE = "캐시 저장"
+PROGRESS_STEP_ROWS = "결과 정리"
+PROGRESS_STEP_WRITE = "화면 만들기"
+PROGRESS_STATE_WAIT = "대기"
+PROGRESS_STATE_ACTIVE = "진행 중"
+PROGRESS_STATE_DONE = "완료"
+PROGRESS_STATE_STOPPED = "중지"
+PROGRESS_STATE_FAILED = "실패"
+PROGRESS_NOT_STARTED = "단계를 시작하기 전에 멈췄습니다"
+PROGRESS_DEVICES_LOCKED_TIP = "수집하는 동안에는 장비 목록을 고칠 수 없습니다"
 
 # 로딩창
 LOADING_COLLECT_TITLE = "데이터 수집"
