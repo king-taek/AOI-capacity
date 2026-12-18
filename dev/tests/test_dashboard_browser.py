@@ -699,6 +699,7 @@ def test_recipe_tab_shows_per_device_stats_and_compares_two_periods(page):
 def test_header_period_limits_every_tab_to_the_chosen_days(page):
     """10/5: 헤더에서 기간을 고르면 모든 탭이 그 날만 그린다 — 프리셋 최근 7일 · 1달 · 전체, 날짜 두 칸. '최근' 은 데이터의 끝날 기준."""
     pg, errors, requests = page
+    pg.locator('[data-fk="range:open"]').click()                         # 12/18 U2: 가동률(하루 기준)에선 조회 기간 줄이 접혀 있다 — 한 번 펴면 탭을 옮겨도 그대로
     days = lambda: pg.locator(".rangebar .rdays").inner_text()
     assert days() == "2일" and pg.input_value('[data-fk="range:vf"]') == "2026-09-17"
     pg.locator('[data-fk="range:vf"]').fill("2026-09-18")
@@ -855,7 +856,9 @@ def test_date_controls_keep_day_inside_the_visible_period(page):
     """10/6 handoff C8: 날짜는 두 줄 — 위 '조회 기간', 아래 '하루 날짜'. 하루는 기간 안의 데이터 날짜만, 기간이 하루를 밀어내면 마지막 날로 옮기고 짧게 알린다."""
     pg, errors, _ = page
     day = lambda: pg.input_value('[data-fk="day:date"]')
-    assert pg.locator(".date-controls .date-control-row").count() == 2 and day() == "2026-09-18"
+    assert pg.locator(".date-controls .date-control-row").count() == 1 and day() == "2026-09-18"   # 12/18 U2: 하루 줄만, 기간 줄은 접힘
+    pg.locator('[data-fk="range:open"]').click()
+    assert pg.locator(".date-controls .date-control-row").count() == 2
     pg.locator('[data-fk="day:date"]').fill("2026-09-17")
     pg.locator('[data-fk="day:date"]').dispatch_event("change")
     pg.wait_for_timeout(250)
@@ -1052,7 +1055,10 @@ def test_rdl_device_row_click_opens_detail_popup(rdl_page):
 
 def test_day_row_only_where_a_day_is_the_basis_and_range_is_dimmed_then(rdl_page):
     pg, errors = rdl_page
-    assert pg.locator('[data-key="daynav"]').count() == 1 and pg.locator(".rangebar.dim").count() == 1      # 가동률: 하루 기준 → 조회 기간은 회색
+    assert pg.locator('[data-key="daynav"]').count() == 1 and pg.locator(".rangebar").count() == 0          # 12/18 U2: 가동률(하루 기준) → 조회 기간 줄은 접힘
+    assert "바꾸기" in pg.locator('[data-fk="range:open"]').inner_text()
+    pg.locator('[data-fk="range:open"]').click()                                                             # 펴면 회색으로 보인다(누를 수는 있음)
+    assert pg.locator(".rangebar.dim").count() == 1
     for k in ("report", "recipe"):
         pg.locator(f'button[data-fk="nav:{k}"]').click()
         pg.wait_for_selector(f'main[data-key="view:{k}"]')
