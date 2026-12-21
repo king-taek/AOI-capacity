@@ -1,6 +1,7 @@
 """레시피 파라미터(D89, 10/11) — 읽기 · 정규화(측정값 제외) · 보관(내용 해시로 한 번) · HTML 묶음 · 30일 zip 가져오기 · 수집 연결."""
 from __future__ import annotations
 
+import collections
 import io
 import json
 import zipfile
@@ -333,3 +334,50 @@ def test_report_info_takes_lot_and_backup_folder_from_exact_rows():
     assert got[("AOI-1", "a.htm")] == ("L1", "Scanresult_Back up_261120")
     assert got[("AOI-1", "b.htm")] == ("L2", "")
     assert ("AOI-1", "c.htm") not in got
+
+
+def _struct_plain(files):
+    """나눠 쓰는 몫 없이 한 줄씩 넣은 `_struct`(12/21 전 방식) — 비교 기준."""
+    G = {i: collections.OrderedDict() for i in range(len(params.GROUPS))}
+    order = {pre: [z.lower() for z in params.zone_order(files.get("Zones.ini" if pre == "Zones/" else pre.replace("/", ".ini"), ""))]
+             for pre in params.ZONE_PRES}
+    zone_files = {pre: [] for pre in params.ZONE_PRES}
+    for rel in sorted(files):
+        part = params._file_part(rel, files[rel])
+        if part is None:
+            continue
+        gi, pre, zn, ops, _own = part
+        if pre:
+            zone_files[pre].append((gi, zn, ops))
+            continue
+        for op in ops:
+            params._add(G[gi], *op)
+    for pre, lst in zone_files.items():
+        lst.sort(key=lambda t: order[pre].index(t[1].lower()) if t[1].lower() in order[pre] else 10 ** 6)
+        for gi, _zn, ops in lst:
+            for op in ops:
+                params._add(G[gi], *op)
+    return G
+
+
+def _plain(G):
+    return {gi: [(k, z["zone"], [(a, list(d.items())) for a, d in z["algs"].items()]) for k, z in g.items()] for gi, g in G.items()}
+
+
+def test_struct_shares_file_parts_across_variants_and_copies_only_on_overlap():
+    """12/21: 변형끼리 파일 몫을 나눠 써도(수집 끝 화면 만들기를 빠르게) 결과는 한 줄씩 넣은 것과 같고, 나눠 쓰는 몫은 바뀌지 않는다 —
+    같은 ZoneName 을 가진 zone 파일 둘(같은 칸에 겹침)은 예전처럼 `#2` 로 이어 붙는다."""
+    zone = lambda name, v: f"[General]\nZoneName={name}\n[Surface]\nMinSize={v}\n".encode()
+    a = params.snapshot({"Zones.ini": b"[ALGName]\nz0=Bump\nz1=Edge\n", "Zones/Bump.ini": zone("Bump", 3), "Zones/Bump2.ini": zone("Bump", 4),
+                         "Zones/Edge.ini": zone("Edge", 5), "Recipe.ini": b"[General]\nThreshold[um]=5\n"})
+    b = dict(a, **params.snapshot({"Zones/Edge.ini": zone("Edge", 9)}))
+    parts: dict = {}
+    before = None
+    for files in (a, b, a):
+        got = params._struct(files, parts)
+        assert _plain(got) == _plain(_struct_plain(files))
+        snap = {k: _plain({0: p[4]}) for k, p in parts.items() if p}
+        assert before is None or all(snap[k] == before[k] for k in before)              # 나눠 쓰는 몫은 그대로
+        before = snap
+    bump = next(z for k, z in params._struct(a, parts)[next(i for i, g in enumerate(params.GROUPS) if g[0] == "Zones")].items() if k[1] == "bump")
+    assert list(bump["algs"]["Surface"]) == ["MinSize", "MinSize#2"]

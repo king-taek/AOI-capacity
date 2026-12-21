@@ -204,3 +204,30 @@ def test_other_jobs_keep_the_report_recipe_column(tmp_path, fake_nas, monkeypatc
     (_wafer_dir(nas) / "RecipesInfo.ini").write_text(RECIPES_INFO, encoding="utf-8")
     [r] = _rows(tmp_path, csv_path)
     assert r["recipe"] == "Default"
+
+
+def test_all_recipes_job_without_scanlog_opens_recipesinfo_once_per_report(tmp_path, fake_nas, monkeypatch):
+    """12/21: D125 가 ScanLog 없는 장마다 RecipesInfo.ini 를 열어 NAS 왕복이 Wafer 수만큼 늘었다(수집이 느려짐).
+    레시피 칸만 쓰는 이 길은 Report 의 첫 장에서 한 번만 열고, 나머지 장도 같은 레시피 전부를 적는다(D78 한 Report = 한 방식)."""
+    from conftest import REPORT_NAME, WAFER_INI
+    monkeypatch.setattr(collect, "RDL_JOB_RE", re.compile(r"(?!)"))
+    monkeypatch.setattr(collect, "ALL_RECIPES_JOB_RE", re.compile(""))
+    nas, csv_path = fake_nas
+    dev = nas / "X" / "AOI-9"
+    rep = dev / "Report" / REPORT_NAME
+    html = rep.read_text(encoding="utf-8")
+    one = "<tr><td>KLK-3D</td><td>K625407-01B0</td><td>0</td><td>45</td><td>0</td><td>45</td><td>100%</td><td>Pass</td></tr>"
+    ids = [f"K625407-0{i}B0" for i in range(1, 4)]
+    rep.write_text(html.replace(one, "".join(one.replace("K625407-01B0", w) for w in ids)), encoding="utf-8")
+    for w in ids:
+        d = _wafer_dir(nas).parent / w
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "WaferInfo.ini").write_text(WAFER_INI.replace("K625407-01B0", w), encoding="utf-8")
+        (d / "RecipesInfo.ini").write_text(RECIPES_INFO, encoding="utf-8")
+    opened = []
+    real = collect.read_recipes_info
+    monkeypatch.setattr(collect, "read_recipes_info", lambda p: opened.append(p) or real(p))
+    rows, _m, _e = collect.collect(make_cfg(tmp_path, csv_path))
+    got = [r for r in rows if r["device"] == "9호기" and r["wafer_id"] in ids]
+    assert [r["ini_match"] for r in got] == ["EXACT"] * 3 and {r["recipe"] for r in got} == {"x20|x5"}
+    assert len([p for p in opened if "AOI-9" in p and "Scanresult" in p]) == 1          # Wafer 3장, 여는 것은 Report 에서 한 번
