@@ -231,3 +231,30 @@ def test_all_recipes_job_without_scanlog_opens_recipesinfo_once_per_report(tmp_p
     got = [r for r in rows if r["device"] == "9호기" and r["wafer_id"] in ids]
     assert [r["ini_match"] for r in got] == ["EXACT"] * 3 and {r["recipe"] for r in got} == {"x20|x5"}
     assert len([p for p in opened if "AOI-9" in p and "Scanresult" in p]) == 1          # Wafer 3장, 여는 것은 Report 에서 한 번
+
+
+def test_all_recipes_job_retries_recipesinfo_after_a_read_error(tmp_path, fake_nas, monkeypatch):
+    """12/21(Codex 리뷰): 첫 장에서 RecipesInfo.ini 를 읽다 실패하면 기억하지 않는다 — 다음 장이 다시 열어 레시피 전부를 적는다."""
+    from conftest import REPORT_NAME, WAFER_INI
+    monkeypatch.setattr(collect, "RDL_JOB_RE", re.compile(r"(?!)"))
+    monkeypatch.setattr(collect, "ALL_RECIPES_JOB_RE", re.compile(""))
+    nas, csv_path = fake_nas
+    rep = nas / "X" / "AOI-9" / "Report" / REPORT_NAME
+    one = "<tr><td>KLK-3D</td><td>K625407-01B0</td><td>0</td><td>45</td><td>0</td><td>45</td><td>100%</td><td>Pass</td></tr>"
+    ids = ["K625407-01B0", "K625407-02B0"]
+    rep.write_text(rep.read_text(encoding="utf-8").replace(one, "".join(one.replace("K625407-01B0", w) for w in ids)), encoding="utf-8")
+    for w in ids:
+        d = _wafer_dir(nas).parent / w
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "WaferInfo.ini").write_text(WAFER_INI.replace("K625407-01B0", w), encoding="utf-8")
+        (d / "RecipesInfo.ini").write_text(RECIPES_INFO, encoding="utf-8")
+    real = collect.read_recipes_info
+
+    def flaky(p):
+        if "AOI-9" in p and ids[0] in p:
+            raise PermissionError("잠깐 잠김")
+        return real(p)
+    monkeypatch.setattr(collect, "read_recipes_info", flaky)
+    rows, _m, _e = collect.collect(make_cfg(tmp_path, csv_path))
+    got = {r["wafer_id"]: r["recipe"] for r in rows if r["device"] == "9호기" and r["wafer_id"] in ids}
+    assert got[ids[1]] == "x20|x5"

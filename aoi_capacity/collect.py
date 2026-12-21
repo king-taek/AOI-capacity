@@ -1826,9 +1826,12 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
                             # 수집이 느려졌다(12/21). 레시피 칸만 쓰는 이 길은 Report 의 첫 장에서 한 번만 열고 나머지 장은 그 이름을 쓴다(D78 한 Report = 한 방식).
                             if all_rcp_names is None:
                                 rk, got_names = memo.recipes(os.path.join(wdir, "RecipesInfo.ini"))
-                                all_rcp_names = got_names if rk == "ok" else []
+                                if rk in ("ok", "missing"):            # 읽다 실패(error)면 기억하지 않는다 — 다음 장이 다시 연다
+                                    all_rcp_names = got_names if rk == "ok" else []
                                 single_report = rk == "missing"
-                            names = all_rcp_names or None
+                                names = got_names if rk == "ok" else None
+                            else:
+                                names = all_rcp_names or None
                         second = None
                         if lk == "ok" and names and len(names) > 1:
                             ek, ev = memo.sub("extmeta", read_ext_meta, os.path.join(wdir, f"ExtendedScanMetaData_{names[1]}.json"))
