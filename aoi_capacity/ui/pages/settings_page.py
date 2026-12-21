@@ -129,7 +129,7 @@ class SettingsPage(QWidget):
         self._publish.editingFinished.connect(lambda: prefs.patch(publish_dir=self._publish.text().strip()))
         self._publish_full.editingFinished.connect(lambda: prefs.patch(publish_full_dir=self._publish_full.text().strip()))
         b_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.data_root()))))
-        b_log.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.log_file()))))
+        b_log.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(paths.log_dir()))))   # 12/21: 날짜별 파일이 든 폴더
         b_upd.clicked.connect(self.update_check_requested.emit)
         self._pub_busy = False
         self._sync_publish()

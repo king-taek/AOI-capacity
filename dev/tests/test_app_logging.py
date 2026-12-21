@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 
 import main as app_main
-from aoi_capacity.utils import paths
+from aoi_capacity.utils import logs, paths
 
 
 def test_setup_logging_writes_to_data_root():
@@ -21,7 +21,7 @@ def test_setup_logging_writes_to_data_root():
     assert paths.log_file().exists()
     assert "hello-from-test" in paths.log_file().read_text(encoding="utf-8")
     assert app_main._setup_logging() is logger            # 두 번 불러도 핸들러가 늘지 않는다
-    assert sum(isinstance(h, logging.handlers.RotatingFileHandler) for h in logger.handlers) == 1
+    assert sum(isinstance(h, logs.DailyFileHandler) for h in logger.handlers) == 1
 
 
 def test_ensure_deps_is_noop_in_dev_tree(monkeypatch):

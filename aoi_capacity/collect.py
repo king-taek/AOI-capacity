@@ -3667,7 +3667,7 @@ def _collect(cfg: dict, full: bool, backfill: bool, *, recover: bool, refresh_wi
         for e_ in errors[:20]:
             _say(log, f"  오류 [{e_.get('device')}] {os.path.basename(str(e_.get('path') or ''))} — {e_.get('error')} ({e_.get('tries')}번째 시도){(' — ' + e_['hint']) if e_.get('hint') else ''}")
         if len(errors) > 20:
-            _say(log, f"  … 외 {len(errors) - 20}건(app.log 의 [수집 상세] 참고)")
+            _say(log, f"  … 외 {len(errors) - 20}건(로그 파일의 [수집 상세] 참고)")
     _say(log, "단계별 경과: 장비 확인 {devices_ms}ms · 목록 {list_ms}ms · 읽기 {read_ms}ms"
               "(Report {reports_read}개 · INI 요청 {ini_asked}건 → 실제 {ini_unique}건, 없음 {ini_missing}) · 캐시 {cache_ms}ms"
               " · NAS {nas_groups}대 × 동시 {read_workers}개 · 이름 패턴 나열 {list_pattern}대".format(**stats))

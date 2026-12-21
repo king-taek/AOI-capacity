@@ -1,7 +1,7 @@
 """실패 로그 수집(10/20 사용자 요청 — '실패한 것들의 원인 · 로그 · 파일명 · 파일 내용을 지난 며칠치로 모아 달라').
 
 수집 중에 실패해도 화면에는 거의 안 드러난다(K1·K3·K6 는 10/6 부터 장비 목록에서 사라졌는데 `[건너뜀]` 로그 한 줄뿐이었다). 이 모듈은 그 흔적을 한 장의 zip 으로 모은다.
-출처 넷 — ① app.log(여러 판, 기간 안의 실패 줄 · `[수집 상세]` 의 오류 줄) ② 캐시 `failed`(지금도 못 읽는 Report) ③ 캐시 행(INI 읽기 오류 · 장비별 마지막 데이터 · INI 일치율)
+출처 넷 — ① 로그(날짜별 파일 · 12/21 전 app.log 판들, 기간 안의 실패 줄 · `[수집 상세]` 의 오류 줄) ② 캐시 `failed`(지금도 못 읽는 Report) ③ 캐시 행(INI 읽기 오류 · 장비별 마지막 데이터 · INI 일치율)
 ④ 장비 확인(`devices.resolve_devices` — 수집과 같은 범위 게이트, 범위 밖에는 접근하지 않는다). 실패한 파일은 **정확한 경로만** 읽기 전용으로 읽어 내용을 담는다.
 
 ★ NAS 는 읽기만 한다. zip 은 로컬 폴더에만 쓰고(`nas_guard.assert_local`), 이 모듈의 쓰기는 `write_report` 한 곳이다.
@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from . import collect, devices, nas_guard, scope
-from .utils import paths
+from .utils import logs, paths
 
 LogFn = Callable[[str], None]
 STALE_DAYS = 2              # 마지막 Wafer 가 이만큼 이상 지났으면 '데이터 멈춤' 표시(확정이 아니라 확인 요청)
@@ -48,16 +48,12 @@ def clamp_days(v) -> int:
     return max(MIN_DAYS, min(MAX_DAYS, n))
 
 
-# ── ① app.log ───────────────────────────────────────────────────────────────
-def _log_paths(base: Path) -> List[Path]:
-    out = [base] + [Path(f"{base}.{i}") for i in range(1, 6)]
-    return [p for p in out if p.is_file()]
-
-
-def read_log_records(base: Path, cutoff: dt.datetime) -> List[dict]:
-    """로그 판들에서 기간 안 기록을 시간 순으로 — 여러 줄 기록(수집 상세)은 한 기록으로 묶는다."""
+# ── ① 로그 ───────────────────────────────────────────────────────────────────
+def read_log_records(root: Path, cutoff: dt.datetime) -> List[dict]:
+    """데이터 폴더의 로그(날짜별 `logs/app_YYYY-MM-DD.log` + 12/21 전 `app.log*`)에서 기간 안 기록을 시간 순으로
+    — 여러 줄 기록(수집 상세)은 한 기록으로 묶는다. 기간 앞 날짜 파일은 열지 않는다."""
     recs: List[dict] = []
-    for p in _log_paths(base):
+    for p in logs.log_files(root, since=cutoff.date()):
         try:
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
@@ -95,7 +91,7 @@ def log_errors(recs: List[dict]) -> List[dict]:
             m = _ERR_LINE.match(line)
             if m:
                 key = (m[1], m[2])
-                out[key] = {"device": m[1], "path": m[2], "tries": int(m[3]), "error": m[4], "ts": r["ts"], "source": "app.log"}
+                out[key] = {"device": m[1], "path": m[2], "tries": int(m[3]), "error": m[4], "ts": r["ts"], "source": "로그"}
     return list(out.values())
 
 
@@ -246,16 +242,16 @@ def fetch_content(item: dict, allowed: Callable[[str], bool], roots: Dict[str, s
 
 # ── 모으기 ──────────────────────────────────────────────────────────────────
 def gather(cfg: dict, days: int, *, log: LogFn, should_stop: Optional[Callable[[], bool]] = None, now: Optional[dt.datetime] = None,
-           log_base: Optional[Path] = None, resolver: Optional[Callable[..., list]] = None, read_files: bool = True) -> dict:
+           log_root: Optional[Path] = None, resolver: Optional[Callable[..., list]] = None, read_files: bool = True) -> dict:
     now = now or dt.datetime.now()
     days = clamp_days(days)
     cutoff = now - dt.timedelta(days=days)
     stop = should_stop or (lambda: False)
     log(f"실패 로그 — 지난 {days}일({cutoff:%m/%d %H:%M} ~) 검사")
 
-    recs = read_log_records(log_base or paths.log_file(), cutoff)[-MAX_LOG_RECORDS * 4:]
+    recs = read_log_records(log_root or paths.data_root(), cutoff)[-MAX_LOG_RECORDS * 4:]
     fail_recs = [r for r in recs if is_failure_record(r)][-MAX_LOG_RECORDS:]
-    log(f"app.log 기록 {len(recs)}개 중 실패 관련 {len(fail_recs)}개")
+    log(f"로그 기록 {len(recs)}개 중 실패 관련 {len(fail_recs)}개")
 
     cache = collect._load_cache(cfg, rederive=False, dirty=collect._Dirty())
     facts = device_facts(cache, cutoff)

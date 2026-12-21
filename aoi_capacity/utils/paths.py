@@ -8,6 +8,7 @@
 """
 from __future__ import annotations
 
+import datetime as dt
 import os
 import shutil
 import sys
@@ -90,8 +91,14 @@ def cache_file() -> Path:
     return data_root() / "aoi_cache.json"
 
 
-def log_file() -> Path:
-    return data_root() / "app.log"
+def log_dir() -> Path:
+    """날짜별 로그 폴더(12/21) — `logs/app_YYYY-MM-DD.log` 가 하루에 하나."""
+    return _ensure_dir(data_root() / "logs")
+
+
+def log_file(day: Optional[dt.date] = None) -> Path:
+    """그날(기본 오늘)의 로그 파일. 이름 규칙은 `utils/logs.py` 와 같다."""
+    return log_dir() / f"app_{(day or dt.date.today()):%Y-%m-%d}.log"
 
 
 def output_dir(configured: str = "") -> Path:
