@@ -22,7 +22,10 @@
   `meta.data_from/data_to` = 가진 데이터 전체의 첫날·끝날(첫날은 '부분'). **결과 파일만 다시 만들기**(옛 'HTML 만 다시 만들기' — 수집 창 이름은 이것 하나 · 배포 이름 'AOI LOT' · 설정 이름 '처음 수집 기간', COPY-11 · CLI 도움말은 `--html-only` 와 짝이라 '결과 HTML' 그대로. `collect.html_from_cache` · CLI `--html-only --from --to` · 수집 창 카드 — 기간 두 칸 + '전체 기간 HTML 만들기' 버튼, 기간이 데이터 밖이거나 거꾸로면 파일을 만들지 않는다 — CORE-09):
   NAS 를 건드리지 않고 캐시만 읽어(규칙이 바뀌었으면 메모리에서만 재분류, 캐시 파일 불변) HTML 을 만든다 — 장비 경로는 마지막 수집이 캐시에 남긴 `last_devices`(Report 열기용, 바뀔 때만 저장 이유 `device_info`).
   **수집 상세 로그는 app.log 에**(10/5 사용자 요청 — 결과 HTML 에는 넣지 않는다): `collect()` 가 `stats["log"]`(`_collect_log` — 단계별 ms · 장비별 나열 방식·`list_dev_ms`·찾은/읽은/유지 수·읽기 합·오류 · 가장 오래 걸린 Report 30개)를 만들고
-  `_write_detail_log` 가 로거 `aoi.collect` 로 여러 줄(`[수집 상세] … 수집기 <sha7> (<branch>)` · 장비마다 한 줄 · 느린 Report · 오류)을 쓴다. 버전은 `collect.version_text`(= updater.current_version, git 이면 HEAD) — GUI 시작 줄(`start … version=`)과 CLI 시작 줄에도 남긴다. app.log 설정은 `utils/logs.setup_logging` 한 곳(GUI `main.py` · CLI 같이, 5MB × 5 회전, CLI 는 터미널로 다시 찍지 않음). 가드 `test_collect_log.py`.
+  `_write_detail_log` 가 로거 `aoi.collect` 로 여러 줄(`[수집 상세] … 수집기 <sha7> (<branch>)` · 장비마다 한 줄 · 느린 Report · 오류)을 쓴다. 버전은 `collect.version_text`(= updater.current_version, git 이면 HEAD) — GUI 시작 줄(`start … version=`)과 CLI 시작 줄에도 남긴다. 로그 설정은 `utils/logs.setup_logging` 한 곳(GUI `main.py` · CLI 같이, CLI 는 터미널로 다시 찍지 않음). 가드 `test_collect_log.py`.
+  **로그는 날짜별 파일**(12/21 현택): 데이터 폴더 `logs/app_YYYY-MM-DD.log` — `DailyFileHandler` 가 기록 시각의 날짜로 파일을 고른다(자정을 넘긴 창도 다음 줄부터 새 파일).
+  이름 바꾸는 회전이 없는 까닭: GUI · CLI 가 같은 파일을 열어 둔 채 Windows 에서 rename 하면 막힌다. `KEEP_DAYS`(30)일 지난 날 파일과, 그만큼 손대지 않은 12/21 전 `app.log*` 는 시작할 때 지운다(실패하면 `soft_fail`).
+  실패 로그 수집(`failures.read_log_records`)은 `logs.log_files` 로 옛 `app.log*` + 기간 안 날짜 파일을 읽는다. 가드 `test_logs_daily.py`.
 - 장비는 `key`(**영속 안정 키** `dev:AOI-25`, C03) · `id`(정규화 경로 — **연결용**, 안정 키를 찾는 열쇠) · `path` · `name`(표시명 `AOI-25` · `4F-AOI-01`) · `aliases`(옛 표시명) · `path_aliases` 로 나눠 다룬다.
   안정 키는 처음 볼 때 표시명에서 한 번 만들어 캐시의 `devices` 대응표(`{key: {name, ids, aliases}}`)에 영속한다 — 표시명·드라이브 문자를 바꿔도 이력이 갈라지지 않는다.
   **Report 캐시 키 = `dev:<장비>|<Report 폴더 아래 상대 경로>`**(절대 경로가 아니다). 같은 장비로 잇는 다른 경로 표기는 **검증·승인된 것만** — OS 가 알려 준 드라이브의 UNC 동치(`devices.UNC_RESOLVER`)와 cfg `device_path_aliases`;

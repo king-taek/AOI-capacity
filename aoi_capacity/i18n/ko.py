@@ -174,7 +174,7 @@ COLLECT_DONE_SEE_LOG = "일부 Report 를 읽지 못했습니다 — 로그에 �
 COLLECT_DONE_CSV_FAILED_FMT = ("CSV 는 저장하지 못했습니다(HTML 결과 화면은 정상 저장됨): {path}\n{error}\n"
                                "Excel 등에서 열려 있으면 닫고 다시 수집하세요. 이전 CSV 는 그대로 남아 있습니다.")
 COLLECT_CACHE_CORRUPT_FMT = ("캐시 파일을 읽을 수 없어 처음부터 다시 수집했습니다. 손상된 원본은 지우지 않고 보존했습니다: {path}")
-COLLECT_SOFT_FAIL_FMT = "막지 않고 넘긴 문제 {n}건(수집 결과는 정상): {where} — 자세히는 app.log"
+COLLECT_SOFT_FAIL_FMT = "막지 않고 넘긴 문제 {n}건(수집 결과는 정상): {where} — 자세히는 로그 파일(데이터 폴더의 logs, 날짜별)"
 COLLECT_CANCELLED_TOAST = "중지했습니다 · 읽은 것은 저장됨"
 COLLECT_CANCELLED_SAVED_FMT = "중지: Report {n}개까지 저장했습니다. 다시 수집하면 남은 것부터 이어서 읽습니다."
 COLLECT_PLAN_RESUME_REBUILD = "▶ 명령줄의 '전체 다시 만들기'(--rebuild-all)가 중간에 멈췄습니다. 같은 명령을 다시 실행하면 이어서 합니다."
@@ -553,7 +553,7 @@ OUTCOME_CSV_DESC = "Excel 등에서 열려 있으면 닫으세요 — 다음 수
 OUTCOME_CACHE_HEAD = "캐시 파일을 읽을 수 없어 처음부터 다시 수집함"
 OUTCOME_CACHE_DESC_FMT = "손상된 원본은 지우지 않고 보존했습니다: {path}"
 OUTCOME_SOFT_FAIL_HEAD_FMT = "막지 않고 넘긴 문제 {n}건"
-OUTCOME_SOFT_FAIL_DESC = "수집 결과는 정상입니다. 무엇이었는지는 로그(app.log)에 있습니다 — 실패 로그를 모으면 같이 담깁니다."
+OUTCOME_SOFT_FAIL_DESC = "수집 결과는 정상입니다. 무엇이었는지는 그날 로그 파일(logs 폴더, 날짜별)에 있습니다 — 실패 로그를 모으면 같이 담깁니다."
 OUTCOME_UNREACHABLE_HEAD_FMT = "접근 못 한 장비 {n}대 · {names}"
 OUTCOME_PARTIAL_HEAD_FMT = "일부 Report 를 못 읽음 {n}대 · {names}"
 OUTCOME_PARTIAL_DESC_FMT = "Report {reports}개 — 수집 끝에 한 번 더 읽어도 안 됐습니다. 다음 수집 때 다시 읽습니다."
@@ -568,7 +568,7 @@ OUTCOME_REPUBLISH = "다시 올리기"
 OUTCOME_REPUBLISHING = "다시 올리는 중…"
 OUTCOME_REPUBLISH_DONE = "다시 올렸습니다"
 
-# ── 수집 실패 안내(CORE-10 · QT-15) — 쉬운 문장 + 해결 한 줄, 원문은 '자세히' · app.log ─────────
+# ── 수집 실패 안내(CORE-10 · QT-15) — 쉬운 문장 + 해결 한 줄, 원문은 '자세히' · 로그 파일 ─────────
 FAIL_HTML_BODY = ("Report 를 읽고 저장하는 데까지는 끝났지만 결과 파일(HTML)을 쓰지 못했습니다. "
                   "결과 파일이 다른 프로그램에서 열려 있거나 결과 폴더에 쓸 수 없었습니다.\n\n"
                   "읽은 데이터는 저장됐습니다 — '결과 파일만 다시 만들기' 로 다시 만들면 됩니다(NAS 는 다시 읽지 않습니다).")
@@ -617,8 +617,8 @@ PERF_WHAT_WRITE = "요약 쓰는 중"
 COLLECT_BUSY_PERF = "속도 시험 중이라 잠시 수집할 수 없습니다"
 FAIL_LOGS_TITLE = "실패 로그 수집"
 FAIL_LOGS_WHEN = ("수집이 안 된 장비 · 읽지 못한 Report · Wafer · 데이터가 멈춘 장비 · INI 읽기 오류를 모아 zip 한 장으로 만듭니다. "
-                  "이 PC 의 app.log 와 캐시를 먼저 보고, 실패한 파일만 NAS 에서 **읽기 전용**으로 가져옵니다(쓰기 · 이동 없음, 수집 범위 밖 장비는 보지 않습니다). "
-                  "zip 에는 원인 · 오류 문구 · 파일명 · 경로 · 파일 내용 · app.log 발췌 · 장비별 상태가 들어갑니다. 파일 내용에 LOT · Job 이름이 있으니 공유 범위는 직접 판단하세요.")
+                  "이 PC 의 로그 파일과 캐시를 먼저 보고, 실패한 파일만 NAS 에서 **읽기 전용**으로 가져옵니다(쓰기 · 이동 없음, 수집 범위 밖 장비는 보지 않습니다). "
+                  "zip 에는 원인 · 오류 문구 · 파일명 · 경로 · 파일 내용 · 로그 발췌 · 장비별 상태가 들어갑니다. 파일 내용에 LOT · Job 이름이 있으니 공유 범위는 직접 판단하세요.")
 FAIL_LOGS_DAYS_PREFIX = "지난"
 FAIL_LOGS_DAYS_SUFFIX = "일"
 FAIL_LOGS_RUN = "실패 로그 수집"

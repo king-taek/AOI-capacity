@@ -40,13 +40,30 @@ def test_log_parsing_window_errors_and_skips(tmp_path):
     base = tmp_path / "app.log"
     base.write_text(LOG.format(kfile="N:\\\\a\\\\b.001"), encoding="utf-8")
     (tmp_path / "app.log.1").write_text("2026-10-01 00:00:00,000 INFO aoi.x: 아주 옛 줄\n", encoding="utf-8")
-    recs = failures.read_log_records(base, NOW - dt.timedelta(days=3))
+    recs = failures.read_log_records(tmp_path, NOW - dt.timedelta(days=3))
     assert [r["ts"].day for r in recs] == [19, 19, 19, 19]          # 10/10 · 10/1 은 기간 밖
     fails = [r for r in recs if failures.is_failure_record(r)]
     assert len(fails) == 3                                           # 정상 줄은 뺀다(건너뜀 · 수집 상세 · WARNING)
     errs = failures.log_errors(recs)
     assert errs[0]["device"] == "K4" and errs[0]["tries"] == 1 and "Permission denied" in errs[0]["error"]
     assert failures.log_skips(recs) == {"K1": "KLA 날짜 폴더 없음/접근 불가 (Z:\\)"}
+
+
+def test_log_reads_daily_files_and_legacy_together(tmp_path):
+    """12/21: 날짜별 `logs/app_YYYY-MM-DD.log` 와 그 전 `app.log` 를 함께 읽고, 기간 앞 날짜 파일은 열지 않는다."""
+    (tmp_path / "app.log").write_text("2026-10-18 08:00:00,000 WARNING aoi.x: 옛 파일 줄\n", encoding="utf-8")
+    d = tmp_path / "logs"
+    d.mkdir()
+    (d / "app_2026-10-19.log").write_text(LOG.format(kfile="N:\\\\a\\\\b.001"), encoding="utf-8")
+    (d / "app_2026-10-20.log").write_text("2026-10-20 09:00:00,000 WARNING aoi.x: 오늘 줄\n", encoding="utf-8")
+    old = d / "app_2026-10-01.log"
+    old.write_bytes(b"\xff\xfe not a log")                          # 기간 앞 — 열면 안 된다(열어도 줄이 안 맞지만 목록에서 빠지는지 본다)
+    from aoi_capacity.utils import logs
+    assert old not in logs.log_files(tmp_path, since=(NOW - dt.timedelta(days=3)).date())
+    recs = failures.read_log_records(tmp_path, NOW - dt.timedelta(days=3))
+    assert [r["text"] for r in recs][0] == "옛 파일 줄" and recs[-1]["text"] == "오늘 줄"
+    assert [r["ts"] for r in recs] == sorted(r["ts"] for r in recs)
+    assert failures.log_errors(recs)[0]["device"] == "K4"
 
 
 def test_file_path_of_unescapes_kla_error():
@@ -98,7 +115,7 @@ def test_gather_and_write_report(tmp_path, fake_nas, monkeypatch):
     def resolver(cfg_, log=None, should_stop=None):
         log("[건너뜀] K1: KLA 날짜 폴더 없음/접근 불가 (Z:\\)")
         return [dev]
-    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_base=base, resolver=resolver)
+    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_root=tmp_path, resolver=resolver)
     cats = {(i["category"], i["device"]) for i in g["items"]}
     assert (failures.CAT_DEVICE, "K1") in cats and (failures.CAT_REPORT, "AOI-9") in cats and (failures.CAT_INI, "AOI-9") in cats
     k1 = next(i for i in g["items"] if i["device"] == "K1")
@@ -125,7 +142,7 @@ def test_out_of_scope_log_error_is_dropped_and_never_read(tmp_path, fake_nas, mo
     base = tmp_path / "app.log"
     base.write_text("2026-10-19 15:17:00,000 INFO aoi.collect: [수집 상세] c\n  오류 device=AOI-10 · path=%s · tries=1 · error=E\n" % secret, encoding="utf-8")
     monkeypatch.setattr(failures.collect, "_load_cache", lambda *a, **k: {"reports": {}, "failed": {}, "devices": {}, "last_mtime": {}})
-    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_base=base,
+    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_root=tmp_path,
                         resolver=lambda c, log=None, should_stop=None: [{"name": "AOI-9", "path": str(nas / "X" / "AOI-9")}])
     assert not any(i["device"] == "AOI-10" for i in g["items"])
     assert not any("content" in i and i["content"]["data"] == "비밀".encode() for i in g["items"])
