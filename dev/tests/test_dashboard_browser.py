@@ -359,6 +359,16 @@ def test_error_lists_keep_rows_in_place_and_only_text_changes(page):
     assert errors == []
 
 
+def test_bars_keep_ratio_below_the_number_label(page):
+    """12/22: 날짜별 막대 높이는 값에 비례한다 — 숫자 자리를 빼지 않으면 85% 넘는 값이 전부 같은 높이로 잘렸다(44 · 51 · 49시간이 모두 118px)."""
+    pg, _, _ = page
+    hs = pg.evaluate("""(() => { const d = document.createElement('div'); d.style.width = '600px'; document.querySelector('main').append(d);
+        d.innerHTML = barsHtml([50, 86.4, 95.2, 100].map(p => ({h: p, vTxt: p + '시간', color: '#888', title: '', pick: () => {}})), 140, true);
+        const r = [...d.querySelectorAll('.f')].map(e => e.getBoundingClientRect().height); d.remove(); return r; })()""")
+    top = hs[-1]
+    assert [round(x / top * 100) for x in hs] == [50, 86, 95, 100], hs
+
+
 def test_bar_value_changes_slide_on_transform_not_width_or_height(page):
     """11/26 ANIM-14: 날짜별 막대(.chart .f)와 Error 목록 막대(.hbar · .jbar)의 값이 바뀌면 폭 · 높이는 새 값으로 한 번에 바뀌고 칠만 transform 으로 미끄러진다
     (프레임마다 배치를 다시 계산하지 않는다) — 같은 노드, 줄 때는 같은 색 꼬리(.fl · --fx)가 빈 곳을 채우고, 끝나면 꼬리 · clip(.flc) 이 남지 않는다.

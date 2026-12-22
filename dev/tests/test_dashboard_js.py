@@ -1515,19 +1515,20 @@ def _flow_rows():
 
 def test_lot_list_row_is_name_with_error_wafers_then_last_scan_line():
     """12/16(현택 'LOT · Wafer 찾아보기' 다듬기): 목록 줄 1줄 = 이름 + 'Error n wafer'(서로 다른 Error wafer — 스캔×wafer 건수 3이 아니라 2장),
-    2줄 = '마지막 스캔: [단계] 장비 · MM/DD HH:MM · n wafer' + 끝에 '장비 n대'. 옛 장비 사슬(AOI-1 → 2)과 'Error n번' 은 없다. 첫 화면 최근 목록도 같은 줄."""
+    2줄 = 마지막 스캔([단계] 장비 | MM/DD HH:MM | n wafer 칸) + 끝에 '장비 n대' — '마지막 스캔' 은 줄마다 말고 목록 위 제목에 한 번(12/22). 옛 장비 사슬(AOI-1 → 2)과 'Error n번' 은 없다. 첫 화면 최근 목록도 같은 줄."""
     ids, rows = _flow_rows()
     rows = rows[:3 + 3]                                                    # RDL3 · PI3 첫 번만(마지막 스캔 = PI3 AOI-2 03:00)
     lst = _lot_screen(rows)
     (k,) = _lot_keys(lst)
     btn = lst.split(f'lp:lot:{k}"')[1].split("</button>")[0]
     assert '<b class="mono">FLW<' in btn and 'Error <b class="bad">2</b> wafer' in btn
-    assert '<span class="lpk">마지막 스캔:</span>' in btn and '>PI3</span><b>AOI-2</b>' in btn and "03:00 · 3 wafer</span>" in btn
+    assert "마지막 스캔" not in btn and lst.count("(마지막 스캔 장비와 시각)") == 1
+    assert '>PI3</span><b>AOI-2</b>' in btn and '03:00</span><span class="num">3 wafer</span>' in btn
     assert '<span class="lpt">장비 2대</span>' in btn
     assert " → " not in btn and "번</b>" not in btn and "Error 3" not in btn
     one = _att("AOI-1", [f"SOLO{i:02d}X1" for i in range(2)], "02:00", lot="SOL-FS", report="s.htm", job="R_TB500 LIVE_FS")
     sb = _lot_screen(one)
-    assert '<span class="lpk">마지막 스캔:</span><b>AOI-1</b>' in sb and 'class="lpt"' not in sb and "Error <b" not in sb   # 단계 없음 · 장비 1대 · 같은 날이면 꼬리 없음
+    assert '<span class="lp2"><b>AOI-1</b>' in sb and 'class="lpt"' not in sb and "Error <b" not in sb   # 단계 없음 · 장비 1대 · 같은 날이면 꼬리 없음
 
 
 def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer_marked():
