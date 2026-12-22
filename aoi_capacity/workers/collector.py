@@ -205,7 +205,7 @@ class CollectorWorker(QThread):
             if self._stop.is_set():
                 raise collect.CollectCancelled()
             stage = self.phase = "html"
-            prep = collect.HtmlPrep(rows)                  # 수집 HTML · 배포판이 같은 준비를 한 번만(PH-01)
+            prep = collect.html_prep(self.cfg, rows, lambda m: self.signals.log.emit(tok, str(m)))   # 수집 HTML · 배포판이 같은 준비를 한 번만(PH-01), 바뀐 날 · Job 만 다시(12/22)
             path = collect.write_html(self.cfg, rows, dev_meta, errors, started, mode="gui", timing=stats, warnings=warnings, prep=prep,
                                       log=lambda m: self.signals.log.emit(tok, str(m)),
                                       progress=lambda d, t, p: self.signals.progress.emit(tok, int(d), int(t), str(p)))
@@ -214,6 +214,7 @@ class CollectorWorker(QThread):
             publish.publish_after_collect(self.cfg, rows, dev_meta, log=lambda m: self.signals.log.emit(tok, str(m)), status=pub, params_store=stats.get("params_store"),
                                           progress=lambda d, t, p: self.signals.progress.emit(tok, int(d), int(t), str(p)),
                                           should_stop=self._stop.is_set, prep=prep)   # 10/27: 조용히 — 실패해도 수집은 성공. 11/25: 단계를 알리고 중지면 남은 배포는 건너뜀
+            prep.close()                               # 조각을 남긴다(다음 수집이 쓴다)
             self.phase = "done"
             if pub.get("error"):                       # 10/30: 조용히 실패해도 수집이 끝났을 때 알림 카드에는 보인다
                 warnings.append({"kind": "publish", "path": pub.get("dir", ""), "error": pub["error"], "why": pub.get("why", "")})

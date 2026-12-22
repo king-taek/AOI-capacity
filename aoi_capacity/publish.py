@@ -377,12 +377,12 @@ def _publish(kind: Kind, cfg: dict, share_dir: str, *, rows: Optional[list] = No
             path = collect.write_html(full_cfg, rows, dev_meta or [], [], time.time(), mode="publish", log=log,
                                       out_dir=data_dir, out_name=name, params_store=params_store, prep=prep, compress=COMPRESS)
         else:
-            path = collect.html_from_cache(full_cfg, log=log, out_dir=data_dir, out_name=name, compress=COMPRESS)
+            path = collect.html_from_cache(full_cfg, log=log, out_dir=data_dir, out_name=name, compress=COMPRESS, use_pieces=True)
     elif rows is not None:
         path = collect.write_html(cfg, rows, dev_meta or [], [], time.time(), mode="publish", log=log, lot_only=True,
                                   out_dir=data_dir, out_name=name, params_store={}, prep=prep, compress=COMPRESS)
     else:
-        path = collect.html_from_cache(cfg, log=log, lot_only=True, out_dir=data_dir, out_name=name, compress=COMPRESS)
+        path = collect.html_from_cache(cfg, log=log, lot_only=True, out_dir=data_dir, out_name=name, compress=COMPRESS, use_pieces=True)
     stub = os.path.join(share_dir, kind.stub)
     ok = _write_text(os.path.join(share_dir, LATEST_NAME), latest_text(name, kind), roots)
     try:

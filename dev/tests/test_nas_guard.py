@@ -177,10 +177,12 @@ def test_dynamic_no_write_under_nas(tmp_path, fake_nas, monkeypatch):
     assert (tmp_path / "out" / "AOI_capacity.html").exists()
 
 
-def test_publish_module_writes_only_in_guarded_functions():
-    """배포 모듈(publish.py)의 쓰기도 규칙 1 — 쓰기 호출은 첫 줄에서 assert_local 을 부르는 함수 안에만 둔다."""
-    from aoi_capacity import publish
-    tree = ast.parse(Path(publish.__file__).read_text(encoding="utf-8"))
+@pytest.mark.parametrize("module", ["publish", "pieces"])
+def test_other_modules_write_only_in_guarded_functions(module):
+    """배포 모듈(publish.py) · 결과 HTML 조각(pieces.py)의 쓰기도 규칙 1 — 쓰기 호출은 첫 줄에서 assert_local 을 부르는 함수 안에만 둔다."""
+    import importlib
+    mod = importlib.import_module("aoi_capacity." + module)
+    tree = ast.parse(Path(mod.__file__).read_text(encoding="utf-8"))
     fns = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
     allowed = set()
     for name, fn in fns.items():

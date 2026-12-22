@@ -13,7 +13,7 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 |---|---|
 | 절대 규칙의 근거 · 예외 · 실물 사례 | `docs/rules/절대규칙_자세히.md` |
 | 저장소 구조 · 코드 받기 · 현장 샘플 · Wafer 로그 · 공유 폴더 시험 · 실패 로그 도구 | `docs/rules/저장소_도구.md` |
-| 행 열(`OUT_COLS`) · 작업 표기(RESCAN · TEST …) · 원인 규칙 · HTML 에 박는 JSON · 캐시 행 접기 | `docs/rules/행_데이터.md` |
+| 행 열(`OUT_COLS`) · 작업 표기(RESCAN · TEST …) · 원인 규칙 · HTML 에 박는 JSON · **바뀐 날만 계산하는 조각**(`pieces.py`) · 캐시 행 접기 | `docs/rules/행_데이터.md` |
 | 가동률 계산 · 장비-일 값 · Rescan 판정 · Job 병합 · 분모 · 로더 | `docs/rules/화면_모델.md` |
 | 시작 화면 · 화면 용어 · 색 · 연출(Flip · GSAP · Lottie) · 가동률/Error/TB500·Kendall 탭 | `docs/rules/화면_시작_용어_연출.md` |
 | 레시피 묶음 · RDL 단일스캔 · Overkill · LOT 추적('스캔을 어디에 했니?') · 파라미터 탭 · 헤더 날짜 · 화면 기간 | `docs/rules/화면_탭.md` |
@@ -29,7 +29,7 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 ## 절대 규칙
 요지만 적는다. 각 규칙의 근거 · 예외 · 실물 사례는 `docs/rules/절대규칙_자세히.md` 의 같은 번호.
 1. **NAS 원본은 읽기만 한다.** NAS 경로 아래에는 어떤 파일도 만들거나 바꾸거나 지우지 않는다.
-   쓰기는 `collect.py` 의 `_save_cache` · `write_html` · `_write_csv` 와 `publish.py` 의 쓰기 함수 안에만 두고, 각 함수 첫 줄에서 `nas_guard.assert_local` 을 부른다.
+   쓰기는 `collect.py` 의 `_save_cache` · `write_html` · `_write_csv`, `pieces.py` 의 `_write_file` 과 `publish.py` 의 쓰기 함수 안에만 두고, 각 함수 첫 줄에서 `nas_guard.assert_local` 을 부른다.
    배포 대상은 팀 공유 폴더(`publish_dir` · `publish_full_dir`)뿐이고 장비 NAS 아래면 거부한다. 이미 배포된 파일 이름 · 바로가기는 고치지 않는다(현택 조건).
    가드: `dev/tests/test_nas_guard.py`(정적 AST 검사 + 동적 트립와이어).
 2. **수집 허용 장비 밖은 건드리지 않는다.** 허용 목록은 `aoi_capacity/scope.py`

@@ -1,6 +1,7 @@
 # 로컬 실행 산출물 — 데이터 폴더(%LOCALAPPDATA%\AOI_Capacity)에 생기지만, 개발 실행 시 저장소에 떨어질 수 있는 것들
 VERSION
 aoi_cache.json
+aoi_cache.json.pieces
 config.json
 devices.csv
 collect.log

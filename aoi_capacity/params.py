@@ -18,6 +18,7 @@ import collections
 import gzip
 import hashlib
 import json
+import marshal
 import os
 import re
 from typing import Dict, Iterable, List, Optional, Tuple
@@ -36,6 +37,8 @@ TOP_FILES += tuple(f"Recipe{n}-{f}.ini" for n in range(3, MAX_RECIPES + 1) for f
 SUB_DIRS = ("Zones", "Recipe2-Zones") + tuple(f"Recipe{n}-Zones" for n in range(3, MAX_RECIPES + 1)) + ("TrainData",)
 #: Zone 파일이 들어 있는 하위 폴더 접두(레시피 1 · 2 · 3 …) — 레시피 번호 순.
 ZONE_PRES = ("Zones/", "Recipe2-Zones/") + tuple(f"Recipe{n}-Zones/" for n in range(3, MAX_RECIPES + 1))
+#: Zone 순서를 적은 파일 — 어느 그룹에도 그리지 않지만 Zones 그룹을 펼 때 순서에 쓴다(`_struct`).
+ZONE_ORDER_FILES = {"Zones.ini" if pre == "Zones/" else pre.replace("/", ".ini") for pre in ZONE_PRES}
 FOCUS_REL = "FocusMapping/FocusMapping.ini"
 #: 그리지 않는 키(어느 파일이든) — 카메라 마지막 위치 · 레시피 이름 칸.
 SKIP_KEYS = {"lastcam", "lastcamzoom", "recipe name"}
@@ -390,6 +393,16 @@ def _pack(obj) -> str:
     return base64.b64encode(gzip.compress(raw, 6, mtime=0)).decode("ascii")
 
 
+def _job_key_of_content(jk: str, devs: List[str], per_dev: Dict[str, list], lot_sr, blobs: Dict[str, str], max_changes: int) -> str:
+    """Job 묶음 하나의 열쇠 — 그 Job 의 결과를 정하는 것을 전부 넣은 지문: 장비 순서, 장비마다 스냅숏(시각 순)의 시각 · Report · Job · Setup ·
+    레시피 이름 · 파일 해시(글은 해시가 곧 내용) · Lot · Scanresult 폴더, 글이 없는 해시, 이력 상한. 다시 읽어 파라미터나 Lot 이 바뀌면 열쇠도 바뀐다.
+    계산 규칙(코드)이 바뀐 것은 여기서 모른다 — 파일에 남기는 쪽(`pieces.JobMemo`)이 코드 지문을 더한다."""
+    snaps = [[d, [[s.get("t"), s.get("report"), s.get("job"), s.get("setup"), s.get("rn"), list(s["f"].items()), lot_sr(s)] for s in per_dev[d]]]
+             for d in devs]
+    lost = sorted({h for d in devs for s in per_dev[d] for h in s["f"].values() if h not in blobs})
+    return hashlib.blake2b(marshal.dumps([jk, max_changes, snaps, lost], 2), digest_size=16).hexdigest()
+
+
 def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: Optional[dict] = None,
                report_info: Optional[Dict[Tuple[str, str], Tuple[str, str]]] = None) -> dict:
     """캐시 `params` → HTML `meta.params` (v3, 12/12 비교 대상 고르기).
@@ -413,8 +426,8 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
     `report_info`: {(장비, Report 이름): (Lot, Scanresult 폴더 이름)} — 수집 행에서 얻는다(`collect.params_report_info`). 없으면 Lot 은 Report
     파일 이름에서(`lot_of_report`), 폴더는 '' (지금 폴더).
 
-    `job_memo`(PH-02): 한 수집 실행 동안 같은 dict 를 넘기면 Job 묶음을 (Job 키, 들어간 스냅숏 키 · Lot · 폴더)로 기억해 다음 호출(수집 HTML → 전체 배포)이
-    같은 Job 을 다시 만들지 않는다 — 같은 스냅숏 · 같은 blobs 면 결과가 바이트까지 같다. 같은 store 에만 쓴다."""
+    `job_memo`(PH-02, 12/22 열쇠를 내용으로): `get(열쇠)` 와 `[열쇠] = (항목, 색인 행)` 이 되는 것이면 된다 — 한 실행 안에서는 dict, 수집 사이에는
+    `pieces.JobMemo`(파일). 열쇠(`_job_key_of_content`)가 그 Job 의 결과를 정하는 값을 모두 담으므로 같은 열쇠면 결과가 글자까지 같다."""
     blobs = store.get("blobs", {})
     info = report_info or {}
     _memo: Dict[Tuple[str, Optional[str]], dict] = {}
@@ -435,14 +448,19 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
             return lot_of_report(s.get("report") or "", s.get("job") or "", s.get("setup") or ""), str(got[1] or "")
         return lot_of_report(s.get("report") or "", s.get("job") or "", s.get("setup") or ""), ""
 
-    files_of = lambda f: {rel: blobs.get(h, "") for rel, h in f.items()}
+    group_no: Dict[str, int] = {}                       # 파일 → 그룹 번호(-1 = 그리지 않음)
+
+    def in_group(rel: str, gi: int) -> bool:
+        g = group_no.get(rel)
+        if g is None:
+            x = _group_of(rel)
+            g = group_no[rel] = -1 if x is None else x[0]
+        return g == gi or rel in ZONE_ORDER_FILES
+
     by_job: Dict[str, Dict[str, list]] = collections.defaultdict(lambda: collections.defaultdict(list))
-    job_snaps: Dict[str, list] = collections.defaultdict(list)
-    for sk, s in store.get("snaps", {}).items():
+    for s in store.get("snaps", {}).values():
         if s.get("job") and s.get("f"):
-            jk = job_key(s["job"])
-            by_job[jk][s.get("dev", "")].append(s)
-            job_snaps[jk].append(sk)
+            by_job[job_key(s["job"])][s.get("dev", "")].append(s)
     jobs_out = []
     ix_pool: List[str] = []
     ix_pidx: Dict[str, int] = {}
@@ -463,9 +481,10 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
             per_dev[d].sort(key=lambda s: (s.get("t") or "", s.get("report") or ""))
         snaps_t = sorted(((s, di) for di, d in enumerate(devs) for s in per_dev[d]),
                          key=lambda x: (x[0].get("t") or "", x[1], x[0].get("report") or ""))
-        mkey = (jk, tuple(sorted(job_snaps[jk])), tuple(lot_sr(s) for s, _ in snaps_t), id(blobs), sort_key, max_changes)
-        if job_memo is not None and mkey in job_memo:
-            entry, rows_ix = job_memo[mkey]
+        mkey = _job_key_of_content(jk, devs, per_dev, lot_sr, blobs, max_changes) if job_memo is not None else ""
+        hit = job_memo.get(mkey) if job_memo is not None else None
+        if hit is not None:
+            entry, rows_ix = hit
             jobs_out.append(dict(entry))
             ji = len(jobs_out) - 1
             ix_rows.extend([r[0], IP(r[1]), ji, IP(r[2]), IP(r[3]), IP(r[4]), r[5]] for r in rows_ix)
@@ -492,7 +511,6 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
                 vidx[k] = len(vfiles)
                 vfiles.append(dict(s.get("f", {})))
         latest_v = [vidx[vkey(latest[d])] for d in devs]
-        S = [_struct(files_of(f)) for f in vfiles]
         rn = next((latest[d]["rn"] for d in devs if latest[d].get("rn")), []) or \
             next((s["rn"] for s, _ in reversed(snaps_t) if s.get("rn")), [])
         order_v = list(dict.fromkeys(latest_v + list(range(len(vfiles)))))   # 순서 있는 합집합의 기준: 최신 변형부터
@@ -504,17 +522,29 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
                 m = re.fullmatch(r"Zones \(Recipe (\d+)\)", gname)
                 if m and len(rn) >= int(m.group(1)):
                     gname = f"Zones — {rn[int(m.group(1)) - 1]}"
-            zkeys = _ounion([list(S[v][gi].keys()) for v in order_v])
+            # 12/22: 이 그룹의 파일이 모두 같은 변형들은 대표(번호가 가장 작은 변형) 하나만 편다 — 변형이 수십 개여도 그룹 안에서 다른 것은 몇 개뿐이다
+            seen: Dict[tuple, int] = {}
+            rep_of: List[int] = []                       # 변형 → 대표 변형
+            S: Dict[int, collections.OrderedDict] = {}
+            for v, files in enumerate(vfiles):
+                part = {rel: h for rel, h in files.items() if in_group(rel, gi)}
+                rep = seen.setdefault(tuple(sorted(part.items())), v)
+                rep_of.append(rep)
+                if rep == v:
+                    S[v] = _struct({rel: blobs.get(h, "") for rel, h in part.items()})[gi]
+            order_r = list(dict.fromkeys(rep_of[v] for v in order_v))
+            latest_r = [rep_of[v] for v in latest_v]
+            zkeys = _ounion([list(S[v].keys()) for v in order_r])
             zones_out = []
             for zk in zkeys:
-                zs = {v: S[v][gi].get(zk) for v in order_v}
+                zs = {v: S[v].get(zk) for v in order_r}
                 disp = next(z["zone"] for z in zs.values() if z)
                 for alg in _ounion([list(z["algs"].keys()) for z in zs.values() if z]):
                     idents = _ounion([list(z["algs"][alg].keys()) for z in zs.values() if z and alg in z["algs"]])
                     items = []
                     for ident in idents:
                         vals, notes, raw = {}, {}, None
-                        for v in order_v:
+                        for v in order_r:
                             z = zs[v]
                             if z and alg in z["algs"] and ident in z["algs"][alg]:
                                 k, val, n = z["algs"][alg][ident]
@@ -523,15 +553,23 @@ def build_meta(store: dict, sort_key=None, *, max_changes: int = 40, job_memo: O
                                 if n:
                                     notes[v] = n
                         # 기준값 = 장비마다 가장 최근 변형의 다수(동률이면 장비 순서상 앞) — 그 Job 의 최신 변형에 키가 없으면 전 변형의 다수
-                        basis = [vals[v] for v in latest_v if v in vals] or [vals[v] for v in order_v if v in vals]
-                        cnt = collections.Counter(_canon(x) for x in basis)
-                        first: Dict[str, int] = {}
-                        for i, x in enumerate(basis):
-                            first.setdefault(_canon(x), i)
-                        best = sorted(cnt, key=lambda c: (-cnt[c], first[c]))[0]
-                        major = next(x for x in basis if _canon(x) == best)
-                        exc = {str(v): P(x) for v, x in sorted(vals.items()) if _canon(x) != best}
-                        missing = [v for v in range(len(vfiles)) if v not in vals]
+                        basis = [vals[v] for v in latest_r if v in vals] or [vals[rep_of[v]] for v in order_v if rep_of[v] in vals]
+                        if len(vals) == len(order_r) and len(set(vals.values())) == 1:      # 모든 변형이 같은 글자 — 대부분의 키
+                            major, exc, missing = basis[0], {}, []
+                            best = _canon(major)
+                        else:
+                            cs = [_canon(x) for x in basis]
+                            cnt: Dict[str, int] = {}
+                            for c in cs:
+                                cnt[c] = cnt.get(c, 0) + 1
+                            best = max(cnt, key=cnt.get)                   # 동률이면 먼저 나온 것(dict 는 넣은 순서)
+                            major = basis[cs.index(best)]
+                            exc = {}
+                            for v in range(len(vfiles)):
+                                x = vals.get(rep_of[v])
+                                if x is not None and _canon(x) != best:
+                                    exc[str(v)] = P(x)
+                            missing = [v for v in range(len(vfiles)) if rep_of[v] not in vals]
                         if gname in DEVICE_GROUPS and not exc and not missing:
                             continue
                         note = next((notes[v] for v in sorted(notes) if _canon(vals[v]) == best), None) or next(iter(notes.values()), "")

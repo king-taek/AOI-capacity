@@ -29,10 +29,13 @@ def sha256(path: Path) -> str:
 
 
 def embedded(text: str) -> dict:
-    """`#embedded` → dict. 배포판(LOTD-04)의 gzip+base64 압축본도 푼다 — 'H4sI'(gzip 머리의 base64)로 시작하면."""
+    """`#embedded` → dict. 배포판(LOTD-04)의 gzip+base64 압축본도 푼다 — 'H4sI'(gzip 머리의 base64)로 시작하면. 조각(12/22)은 이어 붙인다."""
     head = text.index('id="embedded">') + len('id="embedded">')
     tail = text.index("</script>", head)
     body = text[head:tail]
+    if body.lstrip().startswith("AOI-PARTS"):
+        from aoi_capacity import pieces
+        return pieces.read_embedded(body)
     if body.lstrip().startswith("H4sI"):
         import base64
         import gzip

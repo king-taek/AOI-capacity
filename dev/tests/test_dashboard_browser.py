@@ -1541,3 +1541,84 @@ def test_lot_search_list_never_scrolls_sideways(page_factory, tmp_path):
         assert not errors, errors
     finally:
         ctx.close()
+
+
+# ── 조각으로 담은 파일(12/22, pieces.py)
+def _parts_html(tmp_path: Path, rows, name: str, book: bool) -> Path:
+    cfg = dict(collect.DEFAULT_CONFIG, output_dir=str(tmp_path), cache_file=str(tmp_path / "c.json"), scope_devices=["*"], write_csv=False, html_days=0)
+    prep = collect.html_prep(cfg, rows) if book else None
+    p = collect.write_html(cfg, rows, _meta()["devices"], [], 0.0, mode="gui", out_name=name, prep=prep)
+    if book:
+        assert prep.book is not None
+        prep.close()
+    return Path(p)
+
+
+def _many_days():
+    """여러 날 · 장비 덩어리가 되풀이되고 날짜가 거꾸로 가는 행 — 조각을 이어 붙일 때 순서를 되돌려야 같은 화면이 된다."""
+    rows = []
+    for k, day in enumerate(("2026-09-17", "2026-09-18", "2026-09-16", "2026-09-18", "2026-09-17")):
+        for r in _fixture_rows():
+            q = dict(r, lot=f"{r['lot']}{k}", report=f"{k}_{r['report']}", wafer_id=f"{r['wafer_id']}_{k}")
+            for c in ("wafer_start_time", "wafer_end_time", "batch_start", "batch_end"):
+                q[c] = str(q[c]).replace("18-Sep-26", f"{day[8:]}-Sep-26")
+            rows.append(q)
+    return rows
+
+
+#: 모델은 그 자리에서 다시 만든다 — 화면의 D 에는 노는 시간에 만든 색인이 붙어 있을 수 있다. 수집 시각은 파일마다 다르니 고정한다
+_STATE = f"() => JSON.stringify([rows, buildModel(rows, {{...meta, generated: '', generated_iso: '{DAY}T13:00:00', elapsed: 0}}), embCols, embPooled, embRowCount])"
+
+
+def test_file_made_of_pieces_shows_the_same_rows_model_and_screen(page_factory, tmp_path):
+    rows = _many_days()
+    got = {}
+    for tag, book in (("whole", False), ("parts", True), ("parts2", True)):
+        f = _parts_html(tmp_path, rows, tag + ".html", book)
+        assert ("AOI-PARTS 1" in f.read_text(encoding="utf-8").split('id="embedded">')[1][:20]) is book
+        ctx = page_factory.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+        pg = ctx.new_page()
+        errors: list = []
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+        pg.on("request", lambda r: errors.append(r.url) if not r.url.startswith(("file:", "blob:")) else None)
+        pg.goto(f.as_uri())
+        pg.wait_for_selector('main[data-key^="view:"]')
+        pg.wait_for_selector("#aoi-boot", state="detached", timeout=15000)     # 숫자가 올라가는 연출이 끝난 뒤의 글자를 비교한다
+        state = pg.evaluate(_STATE)
+        got[tag] = (state, re.sub(r"\d{4}-\d\d-\d\d \d\d:\d\d|\d+:\d\d", "", pg.inner_text("main")))
+        assert not errors and pg.evaluate("document.getElementById('embedded').textContent") == ""
+        if tag == "parts":                                    # 사본 저장 → 그 사본도 같은 행 · 같은 화면
+            with pg.expect_download() as dl:
+                pg.evaluate("saveHtml()")
+            copy = tmp_path / "copy.html"
+            dl.value.save_as(str(copy))
+            pg.goto(copy.as_uri())
+            pg.wait_for_selector('main[data-key^="view:"]')
+            assert pg.evaluate("() => JSON.stringify(rows)") == json.dumps(json.loads(state)[0], ensure_ascii=False, separators=(",", ":"))
+            assert not errors
+        ctx.close()
+    assert len(json.loads(got["whole"][0])[0]) == len(rows)
+    assert got["parts"] == got["whole"] == got["parts2"]
+
+
+@pytest.mark.parametrize("how", ["cut", "seat", "garbage"])
+def test_file_with_damaged_pieces_says_so_instead_of_showing_wrong_numbers(page_factory, tmp_path, how):
+    f = _parts_html(tmp_path, _many_days(), "p.html", True)
+    s = f.read_text(encoding="utf-8")
+    a = s.index('id="embedded">') + len('id="embedded">')
+    b = s.index("</script>", a)
+    lines = s[a:b].split("\n")
+    if how == "cut":
+        lines.pop()
+    elif how == "seat":
+        head = json.loads(lines[1])
+        head["parts"][0][0] += 1
+        lines[1] = json.dumps(head)
+    else:
+        lines[-1] = lines[-1][:40] + "!!!!" + lines[-1][44:]
+    f.write_text(s[:a] + "\n".join(lines) + s[b:], encoding="utf-8")
+    pg = page_factory.new_page()
+    pg.goto(f.as_uri())
+    pg.wait_for_selector("text=결과 파일을 읽지 못했습니다")
+    pg.close()

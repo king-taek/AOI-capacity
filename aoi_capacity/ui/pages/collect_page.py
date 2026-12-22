@@ -206,7 +206,7 @@ class _GapFillWorker(QThread):
             st = collect.fill_gaps(self._cfg, log=self.log.emit, progress=lambda d, t, p: self.progress.emit(int(d), int(t), str(p)),
                                    should_stop=lambda: self._stop)
             if not st.get("stopped"):
-                st["html"] = collect.html_from_cache(self._cfg, log=self.log.emit)
+                st["html"] = collect.html_from_cache(self._cfg, log=self.log.emit, use_pieces=True)
             self.done.emit(st, "")
         except Exception as ex:  # noqa: BLE001
             self.done.emit(None, f"{type(ex).__name__}: {ex}")

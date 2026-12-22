@@ -39,14 +39,18 @@
 from __future__ import annotations
 
 import base64
+import bisect
 import collections
 import csv
 import datetime as dt
 import gzip
 import hashlib
+import inspect
 import json
 import logging
+import marshal
 import ntpath
+import operator
 import os
 import queue
 import re
@@ -61,8 +65,11 @@ from . import devices as devices_mod
 from . import i18n, nas_guard, scope
 from . import kla as kla_mod
 from . import params as params_mod
+from . import params_plain
+from . import pieces as pieces_mod
 from . import recipes as recipes_mod
 from .utils import config as config_mod
+from .utils.soft_fail import soft_fail
 
 _LOG = logging.getLogger("aoi.collect")
 
@@ -3981,30 +3988,204 @@ def _range_pick(rows: List[dict], day_from: str, day_to: str,
     return picked, lo, hi
 
 
+_ALL_COLS = operator.itemgetter(*OUT_COLS)
+
+
 class HtmlPrep:
     """수집이 끝난 뒤 같은 행으로 HTML 을 여러 장(수집 HTML · LOT 배포 · 전체 배포) 만들 때 한 번만 하는 준비(PH-01 · PP-07):
     템플릿 읽기 · 행마다 날짜 · 가진 날짜 · 같은 행 묶음의 접기와 JSON · 파라미터 Job 묶음(PH-02). **결과 바이트는 준비 없이 만든 것과 같다**
-    (가드 `test_html_prep.py`). 같은 `rows` 리스트(같은 객체)에만 쓴다 — 다른 리스트로 부르면 `write_html` 이 무시한다."""
+    (가드 `test_html_prep.py`). 같은 `rows` 리스트(같은 객체)에만 쓴다 — 다른 리스트로 부르면 `write_html` 이 무시한다.
 
-    def __init__(self, rows: List[dict]):
+    `book`(12/22, `html_prep` 이 넣는다)이 있으면 지난 수집이 남긴 날짜 조각 · Job 조각을 이어 붙인다(`_parts_data`) — 담기는 행 · meta 는 같고 모양만 다르다.
+    `plain` 이면 파라미터를 예전 계산(`params_plain`)으로 만든다."""
+
+    def __init__(self, rows: List[dict], *, book: Optional["pieces_mod.Book"] = None, plain: bool = False):
         self.rows = rows
+        self.book = book
+        self.plain = plain
         self.days = _row_days(rows)
         self.known = sorted({d for d in self.days if d})
         self.tpl: Optional[str] = None
         self.emb: Dict[tuple, str] = {}             # (lot_only, 고른 행) → 접힌 행 JSON(meta 없이)
         self.params: Dict[tuple, dict] = {}         # params.build_meta 의 Job 묶음 기억
         self._rinfo: Optional[dict] = None          # 파라미터 비교의 Report → (Lot, Scanresult 폴더) — 전체 행에서 한 번
+        self._by_day: Optional[Dict[str, List[int]]] = None
+        self._prints: Dict[str, str] = {}           # 날짜 → 그날 행 내용의 지문
 
     def report_info(self) -> dict:
         if self._rinfo is None:
             self._rinfo = params_report_info(self.rows)
         return self._rinfo
 
+    def by_day(self) -> Dict[str, List[int]]:
+        """날짜(모르면 '') → 행 번호(원래 순서)."""
+        if self._by_day is None:
+            self._by_day = {}
+            for i, d in enumerate(self.days):
+                self._by_day.setdefault(d, []).append(i)
+        return self._by_day
+
+    def day_print(self, day: str) -> str:
+        """그날 행 전부(모든 열 · 순서)의 지문 — 값이 하나라도 다르면 다르다. marshal 2판은 같은 값이면 늘 같은 바이트(참조 표시가 없다)."""
+        got = self._prints.get(day)
+        if got is None:
+            rows = [self.rows[i] for i in self.by_day()[day]]
+            try:
+                vals = list(map(_ALL_COLS, rows))
+            except KeyError:                        # 옛 행은 열이 모자랄 수 있다 — 접을 때와 같이 빈 값으로
+                vals = [tuple([g(c, "") for c in OUT_COLS]) for g in (r.get for r in rows)]
+            got = self._prints[day] = pieces_mod.digest(marshal.dumps(vals, 2))
+        return got
+
+    def close(self) -> None:
+        """이 수집의 HTML 을 다 만들었다 — 조각을 남긴다."""
+        if self.book is not None:
+            self.book.save(last=True)
+
     def template(self) -> str:
         if self.tpl is None:
             from .utils import paths
             self.tpl = nas_guard.read_text(paths.template_path())
         return self.tpl
+
+
+def _code_print() -> Tuple[str, str]:
+    """조각을 만드는 코드의 지문(행, 파라미터) — 코드가 바뀌면 조각을 전부 다시 만든다. 판 번호를 손으로 올리는 일을 잊을 수 없게 소스 글로 잰다."""
+    row = "".join(inspect.getsource(f) for f in (_embed_rows, _emb_json, _gzip64)) + repr((POOLED_COLS, GZIP_LEVEL))
+    par = nas_guard.read_text(params_mod.__file__)
+    return pieces_mod.digest(row.encode("utf-8")), pieces_mod.digest(par.encode("utf-8"))
+
+
+def html_prep(cfg: dict, rows: List[dict], log: Optional[LogFn] = None) -> HtmlPrep:
+    """수집 끝 HTML 들의 준비 — 지난 수집이 남긴 조각을 열어 바뀐 날 · 바뀐 Job 만 다시 계산하게 한다(12/22). 조각을 못 쓰면(파일 오류 · 대조에서
+    달랐던 판) 예전처럼 전부 계산한다."""
+    try:
+        book = pieces_mod.Book(cfg, pieces_mod.digest(*(c.encode() for c in _code_print())))
+    except Exception as e:  # noqa: BLE001 - 빠르게 하는 장치가 수집을 막지 않는다
+        soft_fail("pieces.open", e)
+        return HtmlPrep(rows)
+    if not book.path:
+        return HtmlPrep(rows)
+    if book.off:                                    # 조용히 느려지지 않게 수집마다 센다
+        soft_fail("pieces.off", None, book.off)
+        _say(log, f"결과 HTML: 조각 계산을 꺼 둠 — 처음부터 계산합니다({book.off})")
+        return HtmlPrep(rows, plain=True)
+    return HtmlPrep(rows, book=book)
+
+
+def _parts_data(prep: HtmlPrep, picked: Optional[List[int]], lot_only: bool, meta: dict,
+                snaps: Optional[dict], store: dict, trial: bool, st: dict, t_html: float) -> Tuple[List[str], int, str]:
+    """`#embedded` 에 넣을 글(조각 모양, `pieces.MAGIC`)을 여러 토막으로 → (토막들, 담은 행 수, 로그 한마디). `meta["params"]` 도 여기서 채운다.
+
+    담는 행은 `picked`(None = 전부)에서 LOT 배포판이면 합성 행을 뺀 것 — 예전 모양과 같은 행 · 같은 순서다. 그날 행이 **전부** 들어가는 날은 하루 조각을
+    쓰고(수집 HTML 과 전체 배포가 같은 조각을 나눠 쓴다), 일부만 들어가는 날(기간 밖 맥락 행 — `_range_pick`)의 행은 모아서 한 조각으로 그때그때 만든다."""
+    book, rows = prep.book, prep.rows
+    row_code, par_code = _code_print()
+    made0, kept0 = dict(book.made), dict(book.kept)
+    if snaps is not None:
+        t = time.perf_counter()
+        memo = pieces_mod.JobMemo(book, par_code)
+        meta["params"] = params_mod.build_meta({"blobs": store.get("blobs", {}), "snaps": snaps}, sort_key=devices_mod.sort_key, job_memo=memo,
+                                               report_info=prep.report_info())
+        st["params"] = time.perf_counter() - t
+    t = time.perf_counter()
+    cols = LOT_ONLY_COLS if lot_only else OUT_COLS
+    by_day = prep.by_day()
+    if lot_only:
+        by_day = {d: [i for i in ix if not rows[i].get("kind")] for d, ix in by_day.items()}
+    place = None                                    # 행 번호 → 담은 뒤의 자리(그대로면 None)
+    chosen = by_day
+    if picked is not None:
+        chosen = {}
+        for i in picked:
+            chosen.setdefault(prep.days[i], []).append(i)
+        if lot_only:
+            chosen = {d: [i for i in ix if not rows[i].get("kind")] for d, ix in chosen.items()}
+    if picked is not None or lot_only:
+        place = {i: k for k, i in enumerate(sorted(i for ix in chosen.values() for i in ix))}
+    code = pieces_mod.digest(row_code.encode(), "\t".join(cols).encode(), b"lot" if lot_only else b"")
+    fold = lambda ix: _gzip64(_emb_json(_embed_rows([rows[i] for i in ix], cols)))
+    parts, texts, rest, whole = [], [], [], {}
+    total = 0
+    for d in sorted(chosen):
+        ix = chosen[d]
+        if not ix:
+            continue
+        total += len(ix)
+        if len(ix) != len(by_day[d]):
+            rest += ix
+            continue
+        key = pieces_mod.digest(code.encode(), prep.day_print(d).encode())
+        text = book.get(pieces_mod.ROWS, key)
+        if text is None:
+            t1 = time.perf_counter()
+            text = fold(ix)
+            book.put(pieces_mod.ROWS, key, text, time.perf_counter() - t1)
+        parts.append(ix)
+        texts.append(text)
+        whole[d] = text
+    if rest:
+        rest.sort()
+        parts.append(rest)
+        texts.append(fold(rest))
+    seats = parts if place is None else [[place[i] for i in ix] for ix in parts]
+    if trial:
+        _trial_check(prep, whole, chosen, cols, snaps, store, par_code)
+    head = {"cols": list(cols), "pooled": [c for c in cols if c in POOLED_COLS], "n": total,
+            "parts": [pieces_mod.runs_of(ix) for ix in seats], "meta": meta}
+    if meta["timing"]:
+        meta["timing"]["html_ms"] = int((time.perf_counter() - t_html) * 1000)
+    out = [pieces_mod.MAGIC, "\n", _emb_json(head)]
+    for x in texts:
+        out += ("\n", x)
+    st["json"] = time.perf_counter() - t
+    new = lambda k: book.made[k] - made0[k]
+    say = " · 새로 계산: " + " · ".join(f"{name} {new(k)}/{new(k) + book.kept[k] - kept0[k]}" for k, name in
+                                       ((pieces_mod.ROWS, "날짜"), (pieces_mod.JOB, "Job")) if new(k) + book.kept[k] - kept0[k])
+    return out, total, say
+
+
+def _trial_check(prep: HtmlPrep, whole: Dict[str, str], chosen: Dict[str, List[int]], cols: Sequence[str], snaps: Optional[dict], store: dict,
+                 par_code: str) -> None:
+    """처음 `pieces.TRIAL_DAYS` 일 동안 수집마다 한 번 — 조각 몇 개를 예전 계산으로도 만들어 대조한다. 다르면 `pieces.Mismatch`(부르는 쪽이 조각을 끄고
+    예전 계산으로 만든다). 전부를 매번 대조하면 빨라지는 것이 없으므로 정해진 시간만큼씩 지난번 다음 것부터 이어서 본다(`head` 의 job_at · day_at)."""
+    book = prep.book
+    book.checked = True
+    n_day = n_job = 0
+    t0 = time.perf_counter()
+
+    def after(keys: List[str], last: str) -> List[str]:
+        k = bisect.bisect_right(keys, last)
+        return keys[k:] + keys[:k]
+
+    t = time.perf_counter()
+    for d in after(sorted(whole), str(book.head.get("day_at") or "")):
+        if n_day and time.perf_counter() - t > pieces_mod.TRIAL_DAY_SEC:
+            break
+        want = pieces_mod.piece_rows(_embed_rows([prep.rows[i] for i in chosen[d]], cols))
+        if pieces_mod.piece_rows(pieces_mod.unpack_piece(whole[d])) != want:
+            raise pieces_mod.Mismatch(f"날짜 조각 {d}")
+        book.head["day_at"], n_day = d, n_day + 1
+    if snaps:
+        t = time.perf_counter()
+        by_job: Dict[str, dict] = {}
+        for k, s in snaps.items():
+            if s.get("job") and s.get("f"):
+                by_job.setdefault(params_mod.job_key(s["job"]), {})[k] = s
+        blobs, info = store.get("blobs", {}), prep.report_info()
+        for jk in after(sorted(by_job), str(book.head.get("job_at") or "")):
+            if n_job and time.perf_counter() - t > pieces_mod.TRIAL_JOB_SEC:
+                break
+            one = {"blobs": blobs, "snaps": by_job[jk]}
+            kept = dict(book.kept)
+            fast = params_mod.build_meta(one, sort_key=devices_mod.sort_key, job_memo=pieces_mod.JobMemo(book, par_code), report_info=info)
+            book.kept = kept                         # 대조하느라 꺼낸 것은 로그 숫자에 넣지 않는다
+            if fast != params_plain.build_meta(one, sort_key=devices_mod.sort_key, report_info=info):
+                raise pieces_mod.Mismatch(f"파라미터 Job {jk}")
+            book.head["job_at"], n_job = jk, n_job + 1
+    book.changed = True                              # 어디까지 봤는지 남긴다
+    logging.getLogger("aoi.pieces").info("조각 대조: 날짜 %d · Job %d 모두 같음 · %.1f초(%s 부터 %d일 동안)", n_day, n_job,
+                                         time.perf_counter() - t0, book.head.get("since"), pieces_mod.TRIAL_DAYS)
 
 
 REPLACE_TRIES = 6          # 공유 폴더(out_dir)에 쓸 때 교체를 몇 번 시도할지 — 백신 · 동기화 프로그램이 잠깐 잡은 파일(publish._write_text 와 같은 수)
@@ -4045,6 +4226,12 @@ def params_for_range(store: dict, r_from: str = "", r_to: str = "", *, memo: Opt
     12/12: 스냅숏은 기간 안의 것 전부(장비 → LOT 비교) + (Job, 장비)마다 기간 직전 1개(기간 안에 안 돈 장비의 '지금' 값) —
     캐시는 보관 기간과 무관하게 쌓이므로 기간 밖 옛 스냅숏까지 담으면 HTML 이 달마다 커진다(12/12 검토: 90일 저장소 → 30일 HTML 6.6MB → 4.5MB).
     `report_info`(`params_report_info`)가 Lot · Scanresult 폴더를 붙인다."""
+    return params_mod.build_meta({"blobs": store.get("blobs", {}), "snaps": params_snaps(store, r_from, r_to)}, sort_key=devices_mod.sort_key,
+                                 job_memo=memo, report_info=report_info)
+
+
+def params_snaps(store: dict, r_from: str = "", r_to: str = "") -> dict:
+    """`params_for_range` 가 담는 스냅숏."""
     snaps = {k: s for k, s in store.get("snaps", {}).items() if not r_to or (s.get("t") or "")[:10] <= r_to}
     if r_from:
         live = {params_mod.job_key(s.get("job") or "") for s in snaps.values() if (s.get("t") or "")[:10] >= r_from}
@@ -4064,8 +4251,30 @@ def params_for_range(store: dict, r_from: str = "", r_to: str = "", *, memo: Opt
         for _t, _r, k in before.values():
             keep[k] = snaps[k]
         snaps = keep
-    return params_mod.build_meta({"blobs": store.get("blobs", {}), "snaps": snaps}, sort_key=devices_mod.sort_key, job_memo=memo,
-                                 report_info=report_info)
+    return snaps
+
+
+def _whole_data(prep: HtmlPrep, rows: List[dict], ekey: tuple, meta: dict, compress: bool, st: dict, t_html: float) -> Tuple[List[str], Optional[float]]:
+    """`#embedded` 에 넣을 글(예전 모양 — JSON 한 덩이, `compress` 면 gzip+base64) → ([글], 압축에 걸린 초 | None)."""
+    emb_json = prep.emb.get(ekey)
+    st["fold"] = st["json"] = 0.0
+    if emb_json is None:                           # 접힌 dict 는 곧 문자열이 된다 — 큰 참조를 들지 않는다(C07)
+        t_st = time.perf_counter()
+        emb = _embed_rows(rows, LOT_ONLY_COLS if ekey[0] else OUT_COLS)
+        st["fold"] = time.perf_counter() - t_st
+        t_st = time.perf_counter()
+        emb_json = prep.emb[ekey] = _emb_json(emb)
+        del emb
+        st["json"] = time.perf_counter() - t_st
+    if meta["timing"]:
+        meta["timing"]["html_ms"] = int((time.perf_counter() - t_html) * 1000)   # 템플릿 읽기 + 접기까지(쓰기 전)
+    t_st = time.perf_counter()
+    data = _payload_join(emb_json, meta)
+    st["json"] += time.perf_counter() - t_st
+    if not compress:
+        return [data], None
+    t_zip = time.perf_counter()
+    return [_gzip64(data)], time.perf_counter() - t_zip
 
 
 def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[dict], started: float, *,
@@ -4151,35 +4360,38 @@ def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[d
         meta["data_from"], meta["data_to"] = known_days[0], known_days[-1]   # 가진 데이터 전체의 첫날 — 첫날은 수집 창이 도중에 시작해 '부분'
     pst = params_store if params_store is not None else (timing or {}).get("params_store")
     t_st = time.perf_counter()
-    if pst and pst.get("snaps") and not lot_only:
-        meta["params"] = params_for_range(pst, r_from, r_to, memo=prep.params, report_info=prep.report_info())
-    st["params"] = time.perf_counter() - t_st
+    snaps = params_snaps(pst, r_from, r_to) if pst and pst.get("snaps") and not lot_only else None
     if meta_extra:
         meta.update(meta_extra)
     if lot_only:
         rows = [r for r in rows if not r.get("kind")]   # 합성 행(kind)은 LOT 추적이 건너뛴다 — 행 dict 는 복사하지 않고 쓰는 열만 접는다(LOT_ONLY_COLS)
-    ekey = (lot_only, None if picked is None else tuple(picked))
-    emb_json = prep.emb.get(ekey)
-    st["fold"] = st["json"] = 0.0
-    if emb_json is None:                           # 접힌 dict 는 곧 문자열이 된다 — 큰 참조를 들지 않는다(C07)
-        t_st = time.perf_counter()
-        emb = _embed_rows(rows, LOT_ONLY_COLS if lot_only else OUT_COLS)
-        st["fold"] = time.perf_counter() - t_st
-        t_st = time.perf_counter()
-        emb_json = prep.emb[ekey] = _emb_json(emb)
-        del emb
-        st["json"] = time.perf_counter() - t_st
-    if meta["timing"]:
-        meta["timing"]["html_ms"] = int((time.perf_counter() - t_html) * 1000)   # 템플릿 읽기 + 접기까지(쓰기 전)
-    t_st = time.perf_counter()
-    data = _payload_join(emb_json, meta)
-    st["json"] += time.perf_counter() - t_st
-    del emb_json
+    chunks: Optional[List[str]] = None
+    note = ""
+    if prep.book is not None:                      # 12/22: 바뀐 날 · 바뀐 Job 만 다시 계산해 이어 붙인다. 무엇이든 어긋나면 아래 예전 길로
+        book = prep.book
+        try:
+            chunks, n_rows, note = _parts_data(prep, picked, lot_only, meta, snaps, pst or {},
+                                               book.in_trial() and not book.checked and not lot_only, st, t_html)
+            if n_rows != len(rows):                # 있을 수 없는 일이지만, 행이 빠진 파일을 내보내지 않는다
+                raise pieces_mod.Mismatch(f"행 수 {n_rows} != {len(rows)}")
+        except pieces_mod.Mismatch as e:
+            soft_fail("pieces.mismatch", e)
+            _say(log, f"결과 HTML: 조각으로 만든 값이 처음부터 만든 값과 달라 조각을 끄고 처음부터 계산합니다 — {e}")
+            book.turn_off(str(e))
+            prep.book, prep.plain = None, True
+        except Exception as e:  # noqa: BLE001 - 빠르게 하는 장치가 결과를 막지 않는다
+            soft_fail("pieces.build", e)
+            prep.book = None
+        else:
+            if book.unsaved_sec > pieces_mod.SAVE_EARLY_SEC:
+                book.save()
+    if chunks is None and snaps is not None:
+        meta["params"] = (params_plain.build_meta if prep.plain else params_mod.build_meta)(
+            {"blobs": pst.get("blobs", {}), "snaps": snaps}, sort_key=devices_mod.sort_key, job_memo=prep.params, report_info=prep.report_info())
+    st["params"] = time.perf_counter() - t_st if chunks is None else st.get("params", 0.0)
     zip_s = None
-    if compress:
-        t_zip = time.perf_counter()
-        data = _gzip64(data)
-        zip_s = time.perf_counter() - t_zip
+    if chunks is None:
+        chunks, zip_s = _whole_data(prep, rows, (lot_only, None if picked is None else tuple(picked)), meta, compress, st, t_html)
     out_root = out_dir or cfg["output_dir"]
     if out_dir:
         nas_guard.assert_local(out_dir, nas_guard.roots_for_cfg(cfg))     # ★ 따로 준 폴더도 NAS 아래면 거부
@@ -4192,7 +4404,7 @@ def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[d
     try:
         with open(tmp, "w", encoding="utf-8", errors="strict") as f:
             f.write(prefix)
-            f.write(data)
+            f.writelines(chunks)
             f.write(suffix)
             f.flush()
             os.fsync(f.fileno())
@@ -4212,10 +4424,10 @@ def write_html(cfg: dict, rows: List[dict], dev_meta: List[dict], errors: List[d
                 os.remove(tmp)
             except OSError:
                 pass
-    del data
+    del chunks
     st["write"] = time.perf_counter() - t_write
     _say(log, f"HTML 저장: {target} ({size // 1024} KB · 기간 {r_from or '-'} ~ {r_to or '-'} · 행 {len(rows)}/{len(all_rows)}"
-              f" · 만들기 {build_s:.1f}초{'' if zip_s is None else f'(압축 {zip_s:.1f}초)'} · 쓰기 {time.perf_counter() - t_write:.1f}초)")
+              f" · 만들기 {build_s:.1f}초{'' if zip_s is None else f'(압축 {zip_s:.1f}초)'} · 쓰기 {time.perf_counter() - t_write:.1f}초{note})")
     if cfg.get("write_csv") and not lot_only:
         csv_path = os.path.splitext(target)[0] + ".csv"
         t_st = time.perf_counter()
@@ -4267,11 +4479,14 @@ def _check_range(rows: List[dict], day_from: str, day_to: str) -> None:
 
 def html_from_cache(cfg: dict, day_from: str = "", day_to: str = "", *, log: Optional[LogFn] = None,
                     progress: Optional[ProgressFn] = None, warnings: Optional[List[dict]] = None,
-                    lot_only: bool = False, out_dir: str = "", out_name: str = "", compress: bool = False) -> str:
+                    lot_only: bool = False, out_dir: str = "", out_name: str = "", compress: bool = False, use_pieces: bool = False) -> str:
     """**수집 없이** 가진 데이터(캐시)만으로 결과 HTML 을 다시 만든다(10/5 사용자 요청 — 기능이 늘 때마다 재수집하지 않게).
 
     NAS 는 한 번도 건드리지 않는다: 캐시 파일을 읽고(분류 규칙이 바뀌었으면 메모리에서만 재분류 — 캐시 파일은 그대로),
-    장비 경로·Report 폴더는 마지막 수집이 남긴 `last_devices` 를 쓴다(Report 열기용). 기간을 주면 그 기간 파일, 안 주면 html_days."""
+    장비 경로·Report 폴더는 마지막 수집이 남긴 `last_devices` 를 쓴다(Report 열기용). 기간을 주면 그 기간 파일, 안 주면 html_days.
+
+    '결과 파일만 다시 만들기' 는 조각(`pieces.py`, 12/22)을 쓰지 않고 예전 계산으로 처음부터 만든다 — 결과가 이상해 보일 때 돌아갈 길.
+    `use_pieces` 는 수집 없이 공유 폴더에 올릴 때(publish.py) — 수집 끝 배포와 같은 조각을 쓴다."""
     started = time.time()
     cfg = config_mod.check_or_raise(cfg)
     nas_guard.check_cfg(cfg)
@@ -4293,9 +4508,13 @@ def html_from_cache(cfg: dict, day_from: str = "", day_to: str = "", *, log: Opt
         dm.setdefault("error", "")
     _mark_device_status(dev_meta, rows)
     _say(log, f"가진 데이터로 HTML 만들기: 캐시 행 {len(rows)}개(범위 밖 {hidden}개 제외) · 기간 {day_from or '처음'} ~ {day_to or '끝'}")
-    return write_html(cfg, render_issue_rows(rows), dev_meta, [], started, mode="html_only", log=log, progress=progress,
+    rows = render_issue_rows(rows)
+    prep = html_prep(cfg, rows, log) if use_pieces else HtmlPrep(rows, plain=True)
+    path = write_html(cfg, rows, dev_meta, [], started, mode="html_only", log=log, progress=progress, prep=prep,
                       warnings=warnings, day_from=day_from, day_to=day_to, params_store=cache.get("params"),
                       lot_only=lot_only, out_dir=out_dir, out_name=out_name, compress=compress)
+    prep.close()
+    return path
 
 
 def import_param_zips(cfg: dict, folder: str, log: Optional[LogFn] = None, progress: Optional[ProgressFn] = None) -> Dict[str, int]:
