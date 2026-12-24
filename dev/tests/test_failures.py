@@ -1,18 +1,15 @@
-"""실패 로그 수집(10/20, `aoi_capacity/failures.py`) — app.log · 캐시 · 장비 확인에서 실패를 모아 로컬 zip 한 장으로.
+"""실패한 것 모으기(10/20, `aoi_capacity/failures.py`) — app.log · 캐시 · 장비 확인에서 실패를 모아 '한 번에 담기' zip 의 3_로그에 넣을 것으로.
 
 - 기간 밖 기록은 빼고, `[수집 상세]` 의 오류 줄(KLA 읽기 실패의 유일한 기록)과 `[건너뜀]` 이유를 읽는다.
 - 건너뛴 장비(수집 범위 안인데 드라이브가 안 열림)는 장비 확인 결과에서 '접근 못 함' 으로 남는다.
 - 실패한 파일은 허용 장비의 장비 폴더 아래 경로만 읽고, 내용을 zip 에 담는다. 범위 밖 · 장비 밖 경로는 읽지 않는다.
-- 저장 위치가 NAS 아래면 시작 전에 거부한다.
+(zip 쓰기 · 저장 위치 거부 · 화면 칸은 `test_pack.py`)
 """
 from __future__ import annotations
 
 import datetime as dt
-import zipfile
 
-import pytest
-
-from aoi_capacity import failures, nas_guard
+from aoi_capacity import failures
 from conftest import make_cfg
 
 NOW = dt.datetime(2026, 10, 20, 13, 0, 0)
@@ -30,10 +27,6 @@ LOG = """\
 
 def _cfg(tmp_path, csv_path, **over):
     return make_cfg(tmp_path, csv_path, **over)
-
-
-def test_clamp_days():
-    assert failures.clamp_days(0) == 1 and failures.clamp_days(500) == 90 and failures.clamp_days("x") == 3 and failures.clamp_days(7) == 7
 
 
 def test_log_parsing_window_errors_and_skips(tmp_path):
@@ -77,7 +70,7 @@ def test_fetch_content_respects_scope_and_device_roots(tmp_path):
     assert missing["data"] is None and "못 읽음" in missing["note"]
 
 
-def test_gather_and_write_report(tmp_path, fake_nas, monkeypatch):
+def test_gather_and_zip_members(tmp_path, fake_nas):
     nas, csv_path = fake_nas
     cfg = _cfg(tmp_path, csv_path, scope_devices=["AOI-9", "K1"])
     bad = nas / "X" / "AOI-9" / "Report" / "bad.htm"
@@ -92,31 +85,44 @@ def test_gather_and_write_report(tmp_path, fake_nas, monkeypatch):
              "failed": {"dev:AOI-9|bad.htm": {"mtime": mt, "tries": 2, "device_key": "dev:AOI-9", "path": str(bad), "error": "UnicodeError"}},
              "devices": {"dev:AOI-9": {"name": "AOI-9"}}, "last_mtime": {},
              "kla": {"k": {"name": "K1", "lots": {"L": {"w": {"t": "2026-10-05T10:00"}}}}}}
-    monkeypatch.setattr(failures.collect, "_load_cache", lambda *a, **k: cache)
     dev = {"name": "AOI-9", "path": str(nas / "X" / "AOI-9"), "key": "dev:AOI-9"}
 
     def resolver(cfg_, log=None, should_stop=None):
         log("[건너뜀] K1: KLA 날짜 폴더 없음/접근 불가 (Z:\\)")
         return [dev]
-    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_base=base, resolver=resolver)
+    probe = failures.probe_devices(cfg, lambda m: None, resolver=resolver)
+    g = failures.gather(cfg, 3, cache=cache, probe=probe, log=lambda m: None, now=NOW, log_base=base)
     cats = {(i["category"], i["device"]) for i in g["items"]}
     assert (failures.CAT_DEVICE, "K1") in cats and (failures.CAT_REPORT, "AOI-9") in cats and (failures.CAT_INI, "AOI-9") in cats
     k1 = next(i for i in g["items"] if i["device"] == "K1")
     assert "Z:" in k1["error"] and "2026-10-05" in k1["note"]                # 이유 · 마지막 데이터가 함께
     assert not any(i["device"] == "K4" for i in g["items"])                   # 범위 밖 장비(K4)의 로그 오류는 목록에도 넣지 않는다
-    out_dir = tmp_path / "result"
-    path = failures.write_report(cfg, g, str(out_dir))
-    with zipfile.ZipFile(path) as z:
-        names = z.namelist()
-        assert {"요약.txt", "실패목록.tsv", "장비상태.tsv", "app_log_발췌.txt"} <= set(names)
-        member = next(n for n in names if n.startswith("files/AOI-9/"))
-        assert "깨진 Report" in z.read(member).decode()
-        tsv = z.read("실패목록.tsv").decode()
-        assert "장비 접근 못 함" in tsv and "UnicodeError" in tsv and "bad.htm" in tsv
-        assert "K1" in z.read("요약.txt").decode()
+    got = dict(failures.zip_members(cfg, g))
+    assert {"실패_요약.txt", "실패목록.tsv", "장비상태.tsv"} <= set(got)
+    assert "깨진 Report" in got[next(n for n in got if n.startswith("files/AOI-9/"))].decode()
+    assert "장비 접근 못 함" in got["실패목록.tsv"] and "UnicodeError" in got["실패목록.tsv"] and "bad.htm" in got["실패목록.tsv"]
+    assert "K1" in got["실패_요약.txt"]
+    state = {ln.split("\t")[0]: ln.split("\t") for ln in got["장비상태.tsv"].splitlines()}
+    assert state["AOI-9"][1] == "열림" and state["AOI-9"][9] == dev["path"] and state["K1"][1] == "못 엶"
 
 
-def test_out_of_scope_log_error_is_dropped_and_never_read(tmp_path, fake_nas, monkeypatch):
+def test_only_the_newest_failed_files_are_read(tmp_path, fake_nas, monkeypatch):
+    nas, csv_path = fake_nas
+    monkeypatch.setattr(failures, "MAX_CONTENTS", 1)
+    rep = nas / "X" / "AOI-9" / "Report"
+    failed = {}
+    for n, hours in (("old.htm", 9), ("new.htm", 1)):
+        (rep / n).write_text(n, encoding="utf-8")
+        failed[f"dev:AOI-9|{n}"] = {"mtime": (NOW - dt.timedelta(hours=hours)).timestamp(), "tries": 1, "device_key": "dev:AOI-9", "path": str(rep / n), "error": "E"}
+    cache = {"reports": {}, "failed": failed, "devices": {"dev:AOI-9": {"name": "AOI-9"}}}
+    probe = {"ok": [], "missed": {}, "paths": {"AOI-9": str(nas / "X" / "AOI-9")}}
+    g = failures.gather(_cfg(tmp_path, csv_path), 3, cache=cache, probe=probe, log=lambda m: None, now=NOW, log_base=tmp_path / "app.log")
+    got = dict(failures.zip_members(_cfg(tmp_path, csv_path), g))
+    assert [v for k, v in got.items() if k.startswith("files/")] == [b"new.htm"]
+    assert "old.htm" in got["실패목록.tsv"] and "최근 1개만" in got["실패목록.tsv"]                   # 못 읽은 것도 목록에는 남고 까닭을 적는다
+
+
+def test_out_of_scope_log_error_is_dropped_and_never_read(tmp_path, fake_nas):
     nas, csv_path = fake_nas
     cfg = _cfg(tmp_path, csv_path, scope_devices=["AOI-9"])
     secret = nas / "X" / "AOI-10" / "r.htm"
@@ -124,65 +130,7 @@ def test_out_of_scope_log_error_is_dropped_and_never_read(tmp_path, fake_nas, mo
     secret.write_text("비밀", encoding="utf-8")
     base = tmp_path / "app.log"
     base.write_text("2026-10-19 15:17:00,000 INFO aoi.collect: [수집 상세] c\n  오류 device=AOI-10 · path=%s · tries=1 · error=E\n" % secret, encoding="utf-8")
-    monkeypatch.setattr(failures.collect, "_load_cache", lambda *a, **k: {"reports": {}, "failed": {}, "devices": {}, "last_mtime": {}})
-    g = failures.gather(cfg, 3, log=lambda m: None, now=NOW, log_base=base,
-                        resolver=lambda c, log=None, should_stop=None: [{"name": "AOI-9", "path": str(nas / "X" / "AOI-9")}])
+    probe = {"ok": [], "missed": {}, "paths": {"AOI-9": str(nas / "X" / "AOI-9")}}
+    g = failures.gather(cfg, 3, cache={"reports": {}, "failed": {}, "devices": {}}, probe=probe, log=lambda m: None, now=NOW, log_base=base)
     assert not any(i["device"] == "AOI-10" for i in g["items"])
     assert not any("content" in i and i["content"]["data"] == "비밀".encode() for i in g["items"])
-
-
-def test_refuses_nas_output_dir(tmp_path, fake_nas):
-    nas, csv_path = fake_nas
-    cfg = _cfg(tmp_path, csv_path)
-    with pytest.raises(nas_guard.NasWriteRefused):
-        failures.run(cfg, 3, str(nas / "X" / "fail"), log=lambda m: None)
-
-
-# ── 수집 창 카드 ────────────────────────────────────────────────────────────
-def _pump(app, secs=0.05):
-    import time
-    end = time.time() + secs
-    while time.time() < end:
-        app.processEvents()
-        time.sleep(0.005)
-
-
-def test_card_remembers_days_runs_and_blocks_collect(styled_qapp, fake_nas, tmp_path):
-    import time
-
-    pytest.importorskip("PyQt6.QtWidgets")
-    from aoi_capacity import devices, i18n
-    from aoi_capacity.ui import main_window as mw
-    from aoi_capacity.ui.main_window import MainWindow
-    from aoi_capacity.utils import paths, prefs
-
-    _nas, csv_path = fake_nas
-    devices.write_devices_csv(paths.devices_csv_path(), devices.read_devices_csv(csv_path))
-    prefs.patch(scope_devices=["*"])
-    w = MainWindow()
-    w.show()
-    _pump(styled_qapp)
-    page = w.collect_page
-    page.wait_for_plan()
-    _pump(styled_qapp, 0.2)
-    assert page._fl_days.value() == 3 and page._b_fl_run.text() == i18n.KO.FAIL_LOGS_RUN
-    page._fl_days.setValue(7)
-    assert prefs.load().fail_log_days == 7                       # 적은 일수를 기억한다
-    page._fl_out.setText(str(tmp_path / "fl"))
-    page._b_fl_run.click()
-    assert page.wafer_logs_running() and not page._b_fl_run.isEnabled() and not page._b_run.isEnabled()
-    warned = []
-    mw.sheets.warn, orig = (lambda *a: warned.append(a)), mw.sheets.warn
-    try:
-        w._start_collect(False, False)                           # 실패 로그를 모으는 동안에는 수집이 시작되지 않는다
-    finally:
-        mw.sheets.warn = orig
-    assert not w.is_collecting() and warned
-    t0 = time.time()
-    while page._fl_worker is not None and time.time() - t0 < 30:
-        _pump(styled_qapp)
-    _pump(styled_qapp, 0.1)
-    assert page._b_fl_run.isEnabled() and page._b_run.isEnabled() and not page.wafer_logs_running()
-    assert list((tmp_path / "fl").glob("AOI_fail_logs_*.zip")), page._fl_status.text()
-    w.close()
-    _pump(styled_qapp)

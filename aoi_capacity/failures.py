@@ -1,20 +1,18 @@
-"""실패 로그 수집(10/20 사용자 요청 — '실패한 것들의 원인 · 로그 · 파일명 · 파일 내용을 지난 며칠치로 모아 달라').
+"""실패한 것들의 원인 · 로그 · 파일 내용 모으기(10/20 사용자 요청) — 12/25 부터 '한 번에 담기'(`pack.py`)의 3_로그 부분이다.
 
-수집 중에 실패해도 화면에는 거의 안 드러난다(K1·K3·K6 는 10/6 부터 장비 목록에서 사라졌는데 `[건너뜀]` 로그 한 줄뿐이었다). 이 모듈은 그 흔적을 한 장의 zip 으로 모은다.
+수집 중에 실패해도 화면에는 거의 안 드러난다(K1·K3·K6 는 10/6 부터 장비 목록에서 사라졌는데 `[건너뜀]` 로그 한 줄뿐이었다). 이 모듈은 그 흔적을 모은다.
 출처 넷 — ① app.log(여러 판, 기간 안의 실패 줄 · `[수집 상세]` 의 오류 줄) ② 캐시 `failed`(지금도 못 읽는 Report) ③ 캐시 행(INI 읽기 오류 · 장비별 마지막 데이터 · INI 일치율)
 ④ 장비 확인(`devices.resolve_devices` — 수집과 같은 범위 게이트, 범위 밖에는 접근하지 않는다). 실패한 파일은 **정확한 경로만** 읽기 전용으로 읽어 내용을 담는다.
 
-★ NAS 는 읽기만 한다. zip 은 로컬 폴더에만 쓰고(`nas_guard.assert_local`), 이 모듈의 쓰기는 `write_report` 한 곳이다.
+★ NAS 는 읽기만 한다. 이 모듈은 아무것도 쓰지 않는다 — zip 에 넣을 (이름, 내용)만 돌려주고(`zip_members`) 쓰기는 `pack._Zip` 한 곳이다.
 """
 from __future__ import annotations
 
 import datetime as dt
-import io
 import os
 import re
-import zipfile
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
+from typing import Callable, Dict, List, Optional, Tuple
 
 from . import collect, devices, nas_guard, scope
 from .utils import paths
@@ -24,7 +22,7 @@ STALE_DAYS = 2              # 마지막 Wafer 가 이만큼 이상 지났으면 
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_LOG_RECORDS = 4000
 MAX_INI_EXAMPLES = 5
-DEFAULT_DAYS, MIN_DAYS, MAX_DAYS = 3, 1, 90
+MAX_CONTENTS = 60           # 내용까지 읽는 실패 파일 수(최근 것부터) — 긴 기간이면 수백 개라 오래 걸린다
 
 CAT_DEVICE = "장비 접근 못 함"
 CAT_REPORT = "Report 읽기 실패"
@@ -38,14 +36,6 @@ _ERR_LINE = re.compile(r"^\s*오류 device=(.*?) · path=(.*?) · tries=(\d+) ·
 _SKIP_LINE = re.compile(r"^\[건너뜀\] (.+?): (.*)$")
 _QUOTED = re.compile(r"'([^']+)'")
 _SAFE = re.compile(r"[^0-9A-Za-z가-힣._ -]+")
-
-
-def clamp_days(v) -> int:
-    try:
-        n = int(v)
-    except (TypeError, ValueError):
-        return DEFAULT_DAYS
-    return max(MIN_DAYS, min(MAX_DAYS, n))
 
 
 # ── ① app.log ───────────────────────────────────────────────────────────────
@@ -245,10 +235,10 @@ def fetch_content(item: dict, allowed: Callable[[str], bool], roots: Dict[str, s
 
 
 # ── 모으기 ──────────────────────────────────────────────────────────────────
-def gather(cfg: dict, days: int, *, log: LogFn, should_stop: Optional[Callable[[], bool]] = None, now: Optional[dt.datetime] = None,
-           log_base: Optional[Path] = None, resolver: Optional[Callable[..., list]] = None, read_files: bool = True) -> dict:
+def gather(cfg: dict, days: int, *, cache: dict, probe: dict, log: LogFn, should_stop: Optional[Callable[[], bool]] = None,
+           now: Optional[dt.datetime] = None, log_base: Optional[Path] = None) -> dict:
+    """`cache` = 읽어 둔 캐시, `probe` = `probe_devices` 의 결과 — 부르는 쪽이 이미 가진 것을 받아 두 번 읽지 않는다."""
     now = now or dt.datetime.now()
-    days = clamp_days(days)
     cutoff = now - dt.timedelta(days=days)
     stop = should_stop or (lambda: False)
     log(f"실패 로그 — 지난 {days}일({cutoff:%m/%d %H:%M} ~) 검사")
@@ -257,9 +247,7 @@ def gather(cfg: dict, days: int, *, log: LogFn, should_stop: Optional[Callable[[
     fail_recs = [r for r in recs if is_failure_record(r)][-MAX_LOG_RECORDS:]
     log(f"app.log 기록 {len(recs)}개 중 실패 관련 {len(fail_recs)}개")
 
-    cache = collect._load_cache(cfg, rederive=False, dirty=collect._Dirty())
     facts = device_facts(cache, cutoff)
-    probe = probe_devices(cfg, log, stop, resolver)
 
     items: List[dict] = []
     for name, why in sorted(probe["missed"].items()):
@@ -291,19 +279,22 @@ def gather(cfg: dict, days: int, *, log: LogFn, should_stop: Optional[Callable[[
 
     allowed = lambda n: scope.is_allowed(cfg, n)  # noqa: E731
     roots = probe["paths"]
-    if read_files:
-        todo = [it for it in items if it["category"] in (CAT_REPORT, CAT_KLA)]
-        for i, it in enumerate(todo, 1):
-            if stop():
-                log("멈춤 요청 — 지금까지 모은 것으로 마무리합니다")
-                break
-            it["content"] = fetch_content(it, allowed, roots)
-            log(f"[{i}/{len(todo)}] {it['device']} {it['content']['file'] or it['path']} — "
-                + (f"{len(it['content']['data'])}바이트" if it["content"]["data"] is not None else it["content"]["note"]))
+    todo = [it for it in items if it["category"] in (CAT_REPORT, CAT_KLA)]
+    todo.sort(key=lambda it: it["ts"] or dt.datetime.min, reverse=True)
+    for it in todo[MAX_CONTENTS:]:
+        it["note"] = f"최근 {MAX_CONTENTS}개만 내용을 담음"
+    todo = todo[:MAX_CONTENTS]
+    for i, it in enumerate(todo, 1):
+        if stop():
+            log("멈춤 요청 — 지금까지 모은 것으로 마무리합니다")
+            break
+        it["content"] = fetch_content(it, allowed, roots)
+        log(f"[{i}/{len(todo)}] {it['device']} {it['content']['file'] or it['path']} — "
+            + (f"{len(it['content']['data'])}바이트" if it["content"]["data"] is not None else it["content"]["note"]))
     return {"now": now, "days": days, "cutoff": cutoff, "items": items, "facts": facts, "probe": probe, "log_records": fail_recs}
 
 
-# ── 쓰기(로컬 zip 한 장) ────────────────────────────────────────────────────
+# ── zip 에 넣을 것 ────────────────────────────────────────────────────
 def _tsv(rows: List[List[object]]) -> str:
     return "\n".join("\t".join(str(c).replace("\t", " ").replace("\r", " ").replace("\n", " ⏎ ") for c in r) for r in rows) + "\n"
 
@@ -325,53 +316,34 @@ def render_summary(g: dict) -> str:
         if len(sub) > 60:
             lines.append(f"  … 외 {len(sub) - 60}개(실패목록.tsv 참고)")
         lines.append("")
-    lines.append("파일 내용에는 LOT · Job 이름이 들어 있습니다 — 공유 범위는 직접 판단해 주세요.")
     return "\n".join(lines) + "\n"
 
 
-def write_report(cfg: dict, g: dict, out_dir: str) -> str:
-    """zip 한 장을 만든다. 저장 위치가 NAS 아래면 거부(`nas_guard.assert_local`)."""
-    nas_guard.assert_local(out_dir, nas_guard.roots_for_cfg(cfg))
-    os.makedirs(out_dir, exist_ok=True)
-    out = os.path.join(out_dir, f"AOI_fail_logs_{g['now']:%Y%m%d_%H%M}.zip")
-    head = ["분류", "장비", "파일명", "경로", "오류", "시도", "파일 크기", "파일 수정 시각", "기록 시각", "출처", "내용 파일 / 비고"]
-    tsv = [head]
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for n, it in enumerate(g["items"], 1):
-            c = it.get("content") or {}
-            member = ""
-            if c.get("data") is not None:
-                member = f"files/{_safe(str(it['device']))}/{n:03d}_{_safe(c.get('file') or 'file')}"
-                z.writestr(member, c["data"])
-            note = member or c.get("note") or it.get("note") or ""
-            if member and c.get("note"):
-                note += f" ({c['note']})"
-            tsv.append([it["category"], it["device"], c.get("file", ""), it.get("path", ""), it["error"], it.get("tries", ""),
-                        c.get("size", ""), c.get("mtime", ""), f"{it['ts']:%Y-%m-%d %H:%M:%S}" if it.get("ts") else "", it.get("source", ""), note])
-        z.writestr("요약.txt", render_summary(g))
-        z.writestr("실패목록.tsv", _tsv(tsv))
-        st = [["장비", "접근", "이유", "마지막 데이터", "기간 안 Report", "INI 확인한 행", "INI 정확 일치 %", "INI 읽기 오류", "INI 없음"]]
-        names = sorted(set(g["facts"]) | set(g["probe"]["missed"]) | set(g["probe"]["paths"]))
-        for name in names:
-            if not scope.is_allowed(cfg, name):
-                continue
-            f = g["facts"].get(name) or {}
-            opened = name in g["probe"]["paths"]
-            pct = f"{f['exact'] / f['rows'] * 100:.0f}" if f.get("rows") else ""
-            st.append([name, "열림" if opened else "못 엶", g["probe"]["missed"].get(name, ""),
-                       f"{f['last']:%Y-%m-%d %H:%M}" if f.get("last") else "", f.get("reports", ""), f.get("rows", ""), pct,
-                       f.get("ini_err", ""), f.get("ini_nf", "")])
-        z.writestr("장비상태.tsv", _tsv(st))
-        z.writestr("app_log_발췌.txt", "\n".join(f"{r['ts']:%Y-%m-%d %H:%M:%S} {r['level']} {r['logger']}: {r['text']}" for r in g["log_records"]) + "\n")
-    with open(out, "wb") as fh:
-        fh.write(buf.getvalue())
-    return out
-
-
-def run(cfg: dict, days: int, out_dir: str, *, log: LogFn, should_stop: Optional[Callable[[], bool]] = None, **kw) -> dict:
-    nas_guard.assert_local(out_dir, nas_guard.roots_for_cfg(cfg))       # NAS 를 읽기 전에 저장 위치부터 확인
-    g = gather(cfg, days, log=log, should_stop=should_stop, **kw)
-    path = write_report(cfg, g, out_dir)
-    return {"path": path, "items": len(g["items"]), "days": g["days"], "out_dir": out_dir,
-            "by": {c: sum(1 for i in g["items"] if i["category"] == c) for c in {i["category"] for i in g["items"]}}}
+def zip_members(cfg: dict, g: dict) -> List[Tuple[str, object]]:
+    """`gather` 의 결과 → [(이름, 글 | 바이트)] — 실패_요약.txt · 실패목록.tsv · 장비상태.tsv · app_log_발췌.txt · files/…"""
+    out: List[Tuple[str, object]] = []
+    tsv = [["분류", "장비", "파일명", "경로", "오류", "시도", "파일 크기", "파일 수정 시각", "기록 시각", "출처", "내용 파일 / 비고"]]
+    for n, it in enumerate(g["items"], 1):
+        c = it.get("content") or {}
+        member = ""
+        if c.get("data") is not None:
+            member = f"files/{_safe(str(it['device']))}/{n:03d}_{_safe(c.get('file') or 'file')}"
+            out.append((member, c["data"]))
+        note = member or c.get("note") or it.get("note") or ""
+        if member and c.get("note"):
+            note += f" ({c['note']})"
+        tsv.append([it["category"], it["device"], c.get("file", ""), it.get("path", ""), it["error"], it.get("tries", ""),
+                    c.get("size", ""), c.get("mtime", ""), f"{it['ts']:%Y-%m-%d %H:%M:%S}" if it.get("ts") else "", it.get("source", ""), note])
+    st = [["장비", "접근", "이유", "마지막 데이터", "기간 안 Report", "INI 확인한 행", "INI 정확 일치 %", "INI 읽기 오류", "INI 없음", "경로", "서버 주소"]]
+    names = set(g["facts"]) | set(g["probe"]["missed"]) | set(g["probe"]["paths"])
+    for name in sorted(names, key=devices.sort_key):
+        if not scope.is_allowed(cfg, name):
+            continue
+        f = g["facts"].get(name) or {}
+        path = g["probe"]["paths"].get(name, "")
+        pct = f"{f['exact'] / f['rows'] * 100:.0f}" if f.get("rows") else ""
+        st.append([name, "열림" if path else "못 엶", g["probe"]["missed"].get(name, ""),
+                   f"{f['last']:%Y-%m-%d %H:%M}" if f.get("last") else "", f.get("reports", ""), f.get("rows", ""), pct,
+                   f.get("ini_err", ""), f.get("ini_nf", ""), path, (devices.UNC_RESOLVER(path) or "") if path else ""])
+    excerpt = "\n".join(f"{r['ts']:%Y-%m-%d %H:%M:%S} {r['level']} {r['logger']}: {r['text']}" for r in g["log_records"]) + "\n"
+    return [("실패_요약.txt", render_summary(g)), ("실패목록.tsv", _tsv(tsv)), ("장비상태.tsv", _tsv(st)), ("app_log_발췌.txt", excerpt), *out]

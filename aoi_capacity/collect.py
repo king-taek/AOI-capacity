@@ -2700,12 +2700,36 @@ def _save_cache(cfg: dict, cache: dict, *, resume_file: bool = False, drop_resum
 _PLAN_MEMO: Dict[str, tuple] = {}
 
 
+def _lot_days(cache: dict) -> Dict[str, Dict[str, Dict[str, int]]]:
+    """{장비: {LOT(대문자): {날짜: Wafer 폴더 수}}} — '한 번에 담기' 가 누르기 전에 Wafer 수를 보여 주는 표(12/25).
+    폴더를 찾은(EXACT) Wafer 만, 같은 폴더를 여러 번 스캔했으면 가장 최근 날 한 번. 날짜는 결과 표와 같다(`_row_day`)."""
+    last: Dict[tuple, str] = {}
+    memo: Dict[str, str] = {}
+    for e in cache.get("reports", {}).values():
+        if e.get("superseded_by"):
+            continue
+        for r in e.get("rows") or ():
+            if r.get("ini_match") == "EXACT" and not r.get("kind"):
+                k = (str(e.get("device") or ""), str(r.get("lot") or "").upper(), r.get("job"), r.get("setup"), r.get("wafer_id"))
+                last[k] = max(last.get(k, ""), _row_day(r, memo))
+    for e in (cache.get("kla") or {}).values():
+        for lot, ws in (e.get("lots") or {}).items():
+            for w, rec in ws.items():
+                if rec.get("t") and rec.get("file"):
+                    last[str(e.get("name") or ""), str(rec.get("lot") or lot).upper(), "", lot, w] = str(rec["t"])[:10]
+    out: Dict[str, Dict[str, Dict[str, int]]] = {}
+    for (dev, lot, *_rest), day in last.items():
+        by_day = out.setdefault(dev, {}).setdefault(lot, {})
+        by_day[day] = by_day.get(day, 0) + 1
+    return out
+
+
 def _cache_summary(path: str) -> dict:
     """계획 조회에 필요한 것만 — Report 수 · 장비 커서 수 · 누락 복구 대상 수 · Report 수정시각 목록(refresh 창 계산용).
     행은 재분류하지 않는다(수집 워커가 한다)."""
     empty = {"n_reports": 0, "known_devices": 0, "n_recover": 0, "n_rdl": 0, "rdl_devices": 0, "mtimes": [], "resume_sig": "", "eta": {},
              "n_slot": 0, "n_kla": 0, "kla_have": 0, "slot_have": 0, "slot_from": "", "slot_to": "", "n_sec": 0, "sec_reports": 0, "sec_devices": 0, "sec_from": "", "sec_to": "", "sec_have": 0, "rdl_have": 0,
-             "n_params": 0, "n_params_have": 0, "params_devices": 0, "params_from": "", "params_to": "", "span_from": "", "span_to": ""}
+             "n_params": 0, "n_params_have": 0, "params_devices": 0, "params_from": "", "params_to": "", "span_from": "", "span_to": "", "lots": {}}
     if not path or not os.path.isfile(path):
         return empty
     try:
@@ -2744,6 +2768,7 @@ def _cache_summary(path: str) -> dict:
                "n_rdl": sum(1 for e in cache.get("reports", {}).values() if _needs_rdl_patch(e)),
                "rdl_devices": len({k.split("|", 1)[0] for k, e in cache.get("reports", {}).items() if _needs_rdl_patch(e)}),
                "mtimes": [float(e.get("mtime") or 0) for e in cache.get("reports", {}).values()],
+               "lots": _lot_days(cache),
                "resume_sig": str((cache.get("resume") or {}).get("sig") or "") if (time.time() - float((cache.get("resume") or {}).get("started") or 0)) < RESUME_MAX_AGE_SEC else ""}
     _PLAN_MEMO[path] = (key, summary)
     return summary

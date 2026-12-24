@@ -39,7 +39,8 @@ class Prefs:
     last_view: str = "collect"
     scope_devices: List[str] = field(default_factory=lambda: list(_scope.DEFAULT_SCOPE))  # ★ 수집 허용 장비
     refresh_pick_days: int = 3        # 수집 페이지 '최근 N일 다시 읽기' 카드의 N(고를 때만 refresh_window_days 로 들어간다)
-    fail_log_days: int = 3            # 수집 페이지 '실패 로그 수집' 카드의 검사 일수(1~90, 10/20)
+    pack_days: int = 30               # 수집 페이지 '한 번에 담기' 의 기간(1~365일, 12/25)
+    pack_dir: str = ""                # '한 번에 담기' 저장 위치 — 비우면 바탕화면의 '분석용 자료 수집', 없으면 데이터 폴더 아래
     html_days: int = 30               # 수집 뒤 결과 HTML 에 담을 최근 일수(0 = 전부, 기본 1달 — 10/5 사용자). 전체 기간은 수집 창 버튼
     publish_dir: str = _config.PUBLISH_DIR_DEFAULT             # LOT 추적 배포 폴더(팀 공유 — 10/27). 비우면 배포 안 함, 있으면 수집이 끝날 때마다 조용히 올린다
     publish_full_dir: str = _config.PUBLISH_FULL_DIR_DEFAULT   # 전체 배포 폴더(모든 탭 — 10/30). 비우면 배포 안 함

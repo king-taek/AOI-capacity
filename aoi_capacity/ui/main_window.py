@@ -239,10 +239,7 @@ class MainWindow(QMainWindow):
         if self.is_collecting():
             sheets.warn(self, i18n.KO.COLLECT_BUSY_TITLE, i18n.KO.COLLECT_BUSY_BODY)
             return
-        if self.collect_page.wafer_logs_running():          # Wafer 로그 모으기와 동시에 NAS 를 읽지 않는다(10/9)
-            sheets.warn(self, i18n.KO.WAFER_LOGS_TITLE, i18n.KO.WAFER_LOGS_BUSY)
-            return
-        busy = self.collect_page._busy_reason()             # 지금 올리기 중 — 같은 배포 폴더에 동시에 쓰지 않는다
+        busy = self.collect_page._busy_reason()             # NAS 를 읽는 도구(빈칸 채우기 · 한 번에 담기)나 지금 올리기 중 — 겹치지 않게
         if busy:
             sheets.warn(self, i18n.KO.COLLECT_BUSY_TITLE, busy)
             return
@@ -412,8 +409,8 @@ class MainWindow(QMainWindow):
             return None
 
     def _update_busy(self) -> bool:
-        """실행 중 확인을 건너뛸 때 — 수집 · Wafer 로그 모으기 · 덮개 · 다른 안내 창 · 업데이트 작업 중."""
-        if self.is_collecting() or self.collect_page.wafer_logs_running() or self.overlay.isVisible():
+        """실행 중 확인을 건너뛸 때 — 수집 · 빈칸 채우기 · 한 번에 담기 · 덮개 · 다른 안내 창 · 업데이트 작업 중."""
+        if self.is_collecting() or self.collect_page.nas_tool_running() or self.overlay.isVisible():
             return True
         if self._sheets.isVisible() or QApplication.activeModalWidget() is not None:
             return True

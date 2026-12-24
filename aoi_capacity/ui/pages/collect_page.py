@@ -22,9 +22,9 @@ from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPlainTextEdit, QProgressBar, QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from ... import collect, i18n, nas_guard, publish
+from ... import collect, i18n, nas_guard, pack, publish
 from ...utils import paths, prefs, results
-from ...workers import failure_logs
+from ...workers import pack as pack_worker
 from ...workers import perf_test as perf_worker
 from ..widgets.buttons import make_button, set_role
 from ..widgets.collapsible import Collapsible
@@ -87,6 +87,15 @@ def ago_text(ts: float, now: Optional[float] = None) -> str:
     return time.strftime("%m-%d %H:%M", time.localtime(ts))
 
 
+def _pack_dir(saved: str) -> str:
+    """'한 번에 담기' 저장 위치 — 기억한 곳, 없으면 바탕화면의 '분석용 자료 수집', 그것도 없으면 데이터 폴더 아래(12/25)."""
+    if saved:
+        return saved
+    desk = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DesktopLocation)
+    spots = [os.path.normpath(os.path.join(desk, parent, K.PACK_DIR_NAME)) for parent in K.PACK_DIR_PARENTS] if desk else []
+    return next((d for d in spots if os.path.isdir(d)), str(paths.data_root() / K.PACK_DIR_NAME))
+
+
 def _days_text(days) -> str:
     """보관 기간 문구 — 0 은 기한 없음(10/5)."""
     return K.RETENTION_DAYS_FMT.format(days=int(days)) if int(days or 0) > 0 else K.RETENTION_FOREVER_TEXT
@@ -96,6 +105,7 @@ class _PlanWorker(QThread):
     """계획 조회를 UI 스레드 밖에서 — 캐시 파일(수십 MB)을 읽는 동안 창이 멈추지 않게. 결과는 토큰으로 가려 늦게 온 옛 조회는 버린다.
     고른 모드의 계획과, 복구 카드에 적을 '시간 미확인 Report 수'(캐시만 보고 센다)를 함께 가져온다."""
     result = pyqtSignal(int, object, object)   # token, RunPlan | None, 복구 대상 수 | None
+    lots = pyqtSignal(object)                  # '한 번에 담기' 가 누르기 전에 Wafer 수를 세는 표 | None(못 읽음) — 같은 캐시 요약에서(파일을 또 읽지 않는다)
 
     def __init__(self, token: int, cfg: dict, full: bool, backfill: bool, recover: bool, parent=None):
         super().__init__(parent)
@@ -106,9 +116,11 @@ class _PlanWorker(QThread):
         try:
             plan = collect.plan_run(cfg, full=full, backfill=backfill, recover=recover)
             n_rec = collect.plan_run(cfg, recover=True).recover_reports
+            lots = pack.lot_index(cfg)
         except Exception:  # noqa: BLE001 - 화면에는 '못 읽음' 한 줄, 사유는 로그로(12/13 L1)
             log.warning("plan_run failed", exc_info=True)
-            plan, n_rec = None, None
+            plan, n_rec, lots = None, None, None
+        self.lots.emit(lots)
         self.result.emit(token, plan, n_rec)
 
 
@@ -145,7 +157,7 @@ class _HtmlOnlyWorker(QThread):
             self.done.emit(None, f"{type(ex).__name__}: {ex}")
 
 
-# 창을 닫을 때 기다려도 끝나지 않은 배포 스레드 — 부모(페이지)와 함께 지워지면 '돌고 있는 QThread 파괴' 로 앱이 죽는다(11/25 리뷰).
+# 창을 닫을 때 기다려도 끝나지 않은 스레드(배포 · 한 번에 담기 등) — 부모(페이지)와 함께 지워지면 '돌고 있는 QThread 파괴' 로 앱이 죽는다(11/25 리뷰).
 # 부모를 떼고 여기 붙잡아 두었다가 main 이 이벤트 루프가 끝난 뒤 `wait_orphan_threads` 로 마저 기다린다.
 _ORPHAN_THREADS: List[QThread] = []
 
@@ -815,26 +827,46 @@ class CollectPage(QWidget):
         dl.setContentsMargins(0, 0, 0, 0)
         dl.setSpacing(8)
 
-        # 실패 로그 수집(10/20)
-        fcard, fl = _tool(dev, K.FAIL_LOGS_TITLE, K.FAIL_LOGS_SHORT, K.FAIL_LOGS_WHEN)
-        self._fl_days = QSpinBox(fcard)
-        self._fl_days.setRange(1, 90)
-        self._fl_days.setValue(max(1, min(90, int(p.fail_log_days or 3))))
-        self._fl_days.setSuffix(K.FAIL_LOGS_DAYS_SUFFIX)
-        self._fl_days.setFixedWidth(72)
-        self._fl_out = QLineEdit(str(paths.data_root() / "fail_logs"), fcard)
-        self._fl_out.setProperty("role", "mono")
-        self._b_fl_browse = make_button(K.BTN_BROWSE, parent=fcard)
-        self._fl_status = _label("", "muted", fcard, wrap=True)
-        self._b_fl_run = make_button(K.FAIL_LOGS_RUN, "default", fcard)
-        self._b_fl_open = make_button(K.FAIL_LOGS_OPEN, "ghost", fcard)
-        r = _row(_label(K.FAIL_LOGS_DAYS_PREFIX, "muted", fcard), self._fl_days, 12, _label(K.WAFER_LOGS_OUT, "muted", fcard), self._fl_out,
-                 self._b_fl_browse, stretch=False)
+        # 한 번에 담기(12/25) — 채팅에 보낼 자료를 zip 하나로. 옛 '실패 로그 수집' 카드(10/20)를 대신한다
+        kcard, kl = _tool(dev, K.PACK_TITLE, K.PACK_SHORT, "")
+        self._pack_days = QSpinBox(kcard)
+        self._pack_days.setRange(pack.MIN_DAYS, pack.MAX_DAYS)
+        self._pack_days.setValue(pack.clamp_days(p.pack_days))
+        self._pack_days.setSuffix(K.PACK_DAYS_SUFFIX)
+        self._pack_days.setFixedWidth(72)
+        self._pack_lot = QLineEdit(kcard)
+        self._pack_lot.setPlaceholderText(K.PACK_LOT_HINT)
+        self._pack_lot.setMaximumWidth(360)
+        self._pack_out = QLineEdit(_pack_dir(p.pack_dir), kcard)
+        self._pack_out.setProperty("role", "mono")
+        self._b_pack_browse = make_button(K.BTN_BROWSE, parent=kcard)
+        self._b_pack_run = make_button(K.PACK_RUN, "default", kcard)
+        self._b_pack_open = make_button(K.PACK_OPEN, "ghost", kcard)
+        self._pack_eta = _label("", "muted", kcard, wrap=True)
+        self._pack_ok = _label("", "summaryOk", kcard, wrap=True)
+        self._pack_status = _label("", "muted", kcard, wrap=True)
+        self._pack_bar = QProgressBar(kcard)
+        self._pack_bar.setTextVisible(False)
+        self._pack_bar.setFixedHeight(6)
+        r = _row(_label(K.PACK_DAYS_PREFIX, "muted", kcard), self._pack_days, 12, _label(K.PACK_LOT, "muted", kcard), self._pack_lot, stretch=False)
         r.setStretch(4, 1)
-        fl.addLayout(r)
-        fl.addLayout(_row(self._b_fl_run, self._b_fl_open, self._fl_status))
-        dl.addWidget(fcard)
-        self._fl_worker: Optional[QThread] = None        # 실패 로그 워커 자리
+        r.addStretch(0)
+        kl.addLayout(r)
+        r = _row(_label(K.PACK_OUT, "muted", kcard), self._pack_out, self._b_pack_browse, stretch=False)
+        r.setStretch(1, 1)
+        kl.addLayout(r)
+        r = _row(self._b_pack_run, self._b_pack_open, self._pack_eta, stretch=False)
+        r.setStretch(2, 1)
+        r.addStretch(0)
+        kl.addLayout(r)
+        for w in (self._pack_ok, self._pack_status, self._pack_bar):
+            w.hide()
+            kl.addWidget(w)
+        dl.addWidget(kcard)
+        self._pack_worker: Optional[QThread] = None
+        self._pack_stopping = False
+        self._lot_index: Optional[dict] = None           # {LOT: {날짜: Wafer 수}} — 계획 조회가 함께 가져온다. None = 아직 모름
+        self._update_pack_eta()
 
         # 속도 시험(11/25 — PH-01 · PH-03 · LOTD-01): 캐시로 결과 HTML 을 두 방식으로 만들어 시간 · 같음을 재고 LOT 시험 파일 두 장. NAS 접근 없음
         pcard, pl = _tool(dev, K.PERF_TITLE, K.PERF_SHORT, K.PERF_WHEN)
@@ -901,12 +933,15 @@ class CollectPage(QWidget):
             w.dateChanged.connect(lambda _d: self._mode == "range" and self._plan_timer.start())
         self._b_from.dateChanged.connect(lambda _d: self._mode == "backfill" and self._plan_timer.start())
         self._out.editingFinished.connect(self._apply_out)
-        self._b_fl_run.clicked.connect(self._on_fail_logs)
-        self._b_fl_open.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(self._fl_out.text().strip())))
-        self._b_fl_browse.clicked.connect(self._browse_fl_out)
+        self._b_pack_run.clicked.connect(self._on_pack)
+        self._b_pack_open.clicked.connect(self._open_pack_dir)
+        self._b_pack_browse.clicked.connect(self._browse_pack_out)
+        self._pack_out.editingFinished.connect(self._save_pack_out)
+        self._pack_lot.textChanged.connect(self._on_pack_inputs)
+        self._pack_days.valueChanged.connect(self._on_pack_inputs)
+        self._pack_days.valueChanged.connect(lambda v: prefs.patch(pack_days=int(v)))
         self._b_perf_run.clicked.connect(self._on_perf)
         self._b_perf_open.clicked.connect(lambda: self._perf_dir and QDesktopServices.openUrl(QUrl.fromLocalFile(self._perf_dir)))
-        self._fl_days.valueChanged.connect(lambda v: prefs.patch(fail_log_days=int(v)))
         self._pick("normal")
         self.refresh_result()
 
@@ -1088,7 +1123,7 @@ class CollectPage(QWidget):
 
     # ── 옛 기간 빈칸 채우기(10/24) ──
     def _nas_busy(self) -> bool:
-        return self._running or self._fl_worker is not None or self._gap_worker is not None or self._perf_worker is not None
+        return self._running or self._pack_worker is not None or self._gap_worker is not None or self._perf_worker is not None
 
     def _busy_reason(self) -> str:
         """수집을 지금 시작할 수 없는 이유(없으면 "") — 실행 줄에 적는다(11/25 QT-12: 이유 없이 꺼지던 '평소 수집 시작')."""
@@ -1098,8 +1133,8 @@ class CollectPage(QWidget):
             return K.COLLECT_BUSY_GAPS
         if self._pub_worker is not None:
             return K.COLLECT_BUSY_PUBLISH
-        if self._fl_worker is not None:
-            return K.COLLECT_BUSY_FAILLOGS
+        if self._pack_worker is not None:
+            return K.COLLECT_BUSY_PACK
         if self._perf_worker is not None:
             return K.COLLECT_BUSY_PERF
         return ""
@@ -1107,8 +1142,8 @@ class CollectPage(QWidget):
     def _sync_buttons(self) -> None:
         """버튼 켜짐/꺼짐을 한 곳에서 정한다(11/25 QT-14 — 완료 콜백마다 따로 계산하다 서로 덮었다: 배포 중 실패 로그가 끝나면
         '평소 수집' 이 다시 켜졌고, 가진 데이터가 없는데 중지 뒤 '이 기간으로 만들기' 가 켜졌다). 모든 완료 콜백은 이것만 부른다."""
-        run, gap, pub, fl, html = (self._running, self._gap_worker is not None, self._pub_worker is not None,
-                                   self._fl_worker is not None, self._html_worker is not None)
+        run, gap, pub, packing, html = (self._running, self._gap_worker is not None, self._pub_worker is not None,
+                                        self._pack_worker is not None, self._html_worker is not None)
         perf = self._perf_worker is not None
         busy = self._busy_reason()
         self._b_run.setEnabled(not run and not busy)
@@ -1116,22 +1151,29 @@ class CollectPage(QWidget):
         if gap:
             self._b_gaps.setEnabled(not getattr(self, "_gap_stopping", False))
         else:
-            self._b_gaps.setEnabled(not run and not fl and not pub and not perf and bool(self._gap_n))
-        self._b_fl_run.setEnabled(not run and not fl and not gap and not perf)
+            self._b_gaps.setEnabled(not run and not packing and not pub and not perf and bool(self._gap_n))
+        if packing:                                           # 도는 중에는 멈춤 단추
+            self._b_pack_run.setEnabled(not self._pack_stopping)
+        else:
+            self._b_pack_run.setEnabled(not run and not gap and not pub and not perf and not html)
+        self._b_pack_run.setText(K.PACK_STOP if packing else K.PACK_RUN)
+        for w in (self._pack_days, self._pack_lot, self._pack_out, self._b_pack_browse):
+            w.setEnabled(not packing)
+        self._pack_bar.setVisible(packing)
+        self._b_pack_open.setVisible(not packing)
+        self._pack_eta.setVisible(not packing and not self._pack_ok.text())
         if perf:                                              # 도는 중에는 멈춤 단추
             self._b_perf_run.setEnabled(not getattr(self, "_perf_stopping", False))
         else:
-            self._b_perf_run.setEnabled(not run and not gap and not pub and not fl and not html)
+            self._b_perf_run.setEnabled(not run and not gap and not pub and not packing and not html)
         self._b_perf_run.setText(K.PERF_STOP if perf else K.PERF_RUN)
-        for w in (self._fl_days, self._fl_out, self._b_fl_browse):
-            w.setEnabled(not fl)
         have = bool(self._span)
-        self._b_html.setEnabled(not run and not html and not perf and have)
-        self._b_all.setEnabled(not run and not html and not perf and have)
+        self._b_html.setEnabled(not run and not html and not perf and not packing and have)
+        self._b_all.setEnabled(not run and not html and not perf and not packing and have)
         for w in (*self._cards.values(), self._refresh_days, self._r_from, self._r_to, self._b_from, self._out, self._b_out):
             w.setEnabled(not run)
-        self.settings_page.set_publish_busy(run or pub or perf)
-        self._oc_pub.setEnabled(not run and not pub and not perf)
+        self.settings_page.set_publish_busy(run or pub or perf or packing)
+        self._oc_pub.setEnabled(not run and not pub and not perf and not packing)
         if not run:
             if busy:
                 self._status.setProperty("role", "muted")
@@ -1139,7 +1181,7 @@ class CollectPage(QWidget):
             elif self._done_text:
                 self._status.setProperty("role", "doneOk")
                 self._status.setText(self._done_text)
-            elif self._status.text() in (K.COLLECT_BUSY_GAPS, K.COLLECT_BUSY_PUBLISH, K.COLLECT_BUSY_FAILLOGS, K.COLLECT_BUSY_PERF):
+            elif self._status.text() in (K.COLLECT_BUSY_GAPS, K.COLLECT_BUSY_PUBLISH, K.COLLECT_BUSY_PACK, K.COLLECT_BUSY_PERF):
                 self._status.setText(K.COLLECT_IDLE)
             _repolish(self._status)
 
@@ -1148,7 +1190,7 @@ class CollectPage(QWidget):
             self._gap_worker.stop()
             self._gap_stopping = True
             self._b_gaps.setEnabled(False)
-            self._gap_status.setText(K.WAFER_LOGS_STOPPING)
+            self._gap_status.setText(K.GAPS_STOPPING)
             return
         if self._nas_busy() or not self._gap_n:
             return
@@ -1259,6 +1301,7 @@ class CollectPage(QWidget):
         full, backfill, recover = self.options()
         w = _PlanWorker(self._plan_token, cfg, full, backfill, recover, self)
         w.result.connect(self._on_plan)
+        w.lots.connect(self._on_lot_index)
         w.finished.connect(lambda w=w: self._plan_done(w))
         self._plan_worker = w
         w.start()
@@ -1382,15 +1425,15 @@ class CollectPage(QWidget):
         except RuntimeError:
             return None
 
-    def wafer_logs_running(self) -> bool:
-        # 실패 로그 · 빈칸 채우기도 NAS 를 읽으니 가동률 수집과 겹치지 않게
-        return self._fl_worker is not None or self._gap_worker is not None
+    def nas_tool_running(self) -> bool:
+        # 한 번에 담기 · 빈칸 채우기도 NAS 를 읽으니 가동률 수집과 겹치지 않게
+        return self._pack_worker is not None or self._gap_worker is not None
 
     # ── 배포 지금 올리기(11/25 — 설정의 배포 폴더 줄 · 수집 알림의 '다시 올리기'. 옛 '발행 시험' 카드를 대신한다) ──
     def publish_now(self, kinds) -> None:
         """kinds = "lot" · "full" 또는 그 목록 — 설정에 적힌 폴더로 캐시에서 다시 만들어 올린다(장비 NAS 접근 없음). 비어 있는 폴더는 건너뛴다."""
         kinds = [kinds] if isinstance(kinds, str) else list(kinds)
-        if self._pub_worker is not None or self._running or self._perf_worker is not None:
+        if self._pub_worker is not None or self._running or self._perf_worker is not None or self._pack_worker is not None:
             self.error.emit(K.SET_PUBLISH_DIR if kinds[:1] == ["lot"] else K.SET_PUBLISH_FULL_DIR, K.SET_PUBLISH_BUSY)
             return
         cfg = prefs.to_collect_cfg(prefs.load())
@@ -1452,47 +1495,100 @@ class CollectPage(QWidget):
         self.settings_page.set_publish_status(kind, text, ok=True)
         self.append_log(text)
 
-    # ── 실패 로그 수집(10/20) ──
-    def _on_fail_logs(self) -> None:
-        if self._fl_worker is not None or self._gap_worker is not None or self._perf_worker is not None:
-            return
-        if self._running:
-            self.error.emit(K.FAIL_LOGS_TITLE, K.WAFER_LOGS_BUSY)
-            return
-        out = self._fl_out.text().strip() or str(paths.data_root() / "fail_logs")
-        self._fl_out.setText(out)
-        w = failure_logs.FailureLogsWorker(prefs.to_collect_cfg(prefs.load()), int(self._fl_days.value()), out, self)
-        w.log.connect(self.append_log)
-        w.done.connect(self._on_fail_logs_done)
-        w.finished.connect(lambda w=w: self._worker_done("_fl_worker", w))
-        self._fl_worker = w
-        self._set_fail_logs_running(True)
-        self._fl_status.setText(K.FAIL_LOGS_RUNNING)
-        w.start()
+    # ── 한 번에 담기(12/25) ──
+    def _on_lot_index(self, index) -> None:
+        self._lot_index = index
+        self._update_pack_eta()
 
-    def _on_fail_logs_done(self, result, err: str) -> None:
-        if self._fl_worker is not None and not self._fl_worker.isRunning():
-            self._fl_worker = None
-        self._set_fail_logs_running(False)
-        if result:
-            fmt = K.FAIL_LOGS_DONE_FMT if result.get("items") else K.FAIL_LOGS_NONE_FMT
-            text = fmt.format(n=result.get("items", 0), days=result.get("days", 0), path=result.get("path", ""))
+    def _update_pack_eta(self) -> None:
+        """누르기 전 한 줄 — 걸릴 시간과, 적은 LOT 의 Wafer 수(수집한 데이터에서 세므로 NAS 를 읽지 않는다)."""
+        names = pack.split_lots(self._pack_lot.text())
+        if not names:
+            text = K.PACK_ETA_FMT.format(n=pack.eta_minutes(0))
+        elif self._lot_index is None:
+            text = K.PACK_ETA_UNKNOWN_FMT.format(n=pack.eta_minutes(0))
         else:
-            text = err
-            self.error.emit(K.FAIL_LOGS_TITLE, err)
-        self._fl_status.setText(text)
-        self.append_log(text)
+            n, missing = pack.count_lots(self._lot_index, names, self._pack_days.value())
+            most = min(n, pack.MAX_LOT_WAFERS)
+            fmt = K.PACK_ETA_CAP_FMT if n > most else K.PACK_ETA_LOT_FMT
+            text = " · ".join([fmt.format(n=pack.eta_minutes(n), total=n, wafers=most)] * bool(n)
+                              + [K.PACK_ETA_NONE_FMT.format(names=", ".join(missing))] * bool(missing))
+        self._pack_eta.setText(text)
 
-    def _set_fail_logs_running(self, on: bool) -> None:
-        if on:
-            self._sec_dev.set_open(True)
-        QTimer.singleShot(0, self._sync_buttons)
+    def _show_pack(self, ok: str = "", note: str = "") -> None:
+        """카드 아래 — 다 만든 파일(초록)과 알릴 것. 다 만들었으면 '저장 폴더 열기' 를 앞세운다."""
+        for lb, text in ((self._pack_ok, ok), (self._pack_status, note)):
+            lb.setText(text)
+            lb.setVisible(bool(text))
+        set_role(self._b_pack_open, "default" if ok else "ghost")
         self._sync_buttons()
 
-    def _browse_fl_out(self) -> None:
-        chosen = QFileDialog.getExistingDirectory(self, K.WAFER_LOGS_OUT, self._fl_out.text())
+    def _on_pack_inputs(self) -> None:
+        self._update_pack_eta()
+        self._show_pack()                                     # 다음 것을 준비하면 앞 결과는 치운다
+
+    def _save_pack_out(self) -> None:
+        """고친 저장 위치를 기억한다. 비우면 처음 자리로 돌아간다."""
+        typed = self._pack_out.text().strip()
+        if typed != _pack_dir(prefs.load().pack_dir):
+            prefs.patch(pack_dir=typed)
+        self._pack_out.setText(_pack_dir(typed))
+
+    def _browse_pack_out(self) -> None:
+        chosen = QFileDialog.getExistingDirectory(self, K.PACK_OUT, self._pack_out.text())
         if chosen:
-            self._fl_out.setText(chosen)
+            self._pack_out.setText(os.path.normpath(chosen))
+            self._save_pack_out()
+
+    def _open_pack_dir(self) -> None:
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(self._pack_out.text().strip())):
+            self._show_pack("", K.PACK_NO_DIR)
+
+    def _on_pack(self) -> None:
+        if self._pack_worker is not None:                     # 도는 중에 다시 누르면 멈춤(거기까지 담은 zip 을 남긴다)
+            self._pack_worker.stop()
+            self._pack_stopping = True
+            self._pack_status.setText(K.PACK_STOPPING)
+            self._sync_buttons()
+            return
+        if self._running or self._gap_worker is not None or self._pub_worker is not None or self._perf_worker is not None \
+                or self._html_worker is not None:
+            self.error.emit(K.PACK_TITLE, K.PACK_BUSY)
+            return
+        self._save_pack_out()
+        w = pack_worker.PackWorker(prefs.to_collect_cfg(prefs.load()), self._pack_days.value(), self._pack_lot.text(), self._pack_out.text(), self)
+        w.log.connect(self.append_log)
+        w.progress.connect(self._on_pack_progress)
+        w.done.connect(self._on_pack_done)
+        w.finished.connect(lambda w=w: self._worker_done("_pack_worker", w))
+        self._pack_worker = w
+        self._pack_stopping = False
+        self._sec_dev.set_open(True)
+        self._pack_bar.setRange(0, 0)                         # 첫 단계 글자가 오기 전 — 흐르는 막대
+        self._show_pack("", K.PACK_STARTING)
+        w.start()
+
+    def _on_pack_progress(self, done: int, total: int, text: str) -> None:
+        self._pack_bar.setRange(0, total)
+        self._pack_bar.setValue(done)
+        if not self._pack_stopping:
+            self._pack_status.setText(text)
+
+    def _on_pack_done(self, got, err: str) -> None:
+        if got is None:
+            self._show_pack("", err)
+            self.append_log(err)
+            self.error.emit(K.PACK_TITLE, err)
+            return
+        names, mb = [os.path.basename(f) for f in got["files"]], f"{got['bytes'] / 1048576:.1f}"
+        ok = (K.PACK_DONE_FMT.format(name=names[0], mb=mb) if len(names) == 1
+              else K.PACK_DONE_MANY_FMT.format(n=len(names), mb=mb, names=", ".join(names)))
+        notes = [K.PACK_STOPPED] if got["stopped"] else []
+        for key, fmt in (("missed", K.PACK_MISSED_FMT), ("no_wafer", K.PACK_NO_WAFER_FMT), ("lots_missing", K.PACK_LOTS_MISSING_FMT)):
+            if got[key]:
+                notes.append(fmt.format(names=", ".join(got[key])))
+        self._show_pack(ok, "\n".join(notes))
+        self.append_log("\n".join([ok, *notes]))
 
     # ── 속도 시험(11/25) ──
     def _on_perf(self) -> None:
@@ -1502,7 +1598,7 @@ class CollectPage(QWidget):
             self._perf_status.setText(K.PERF_STOPPING)
             self._sync_buttons()
             return
-        if self._running or self._gap_worker is not None or self._pub_worker is not None or self._fl_worker is not None \
+        if self._running or self._gap_worker is not None or self._pub_worker is not None or self._pack_worker is not None \
                 or self._html_worker is not None:
             self.error.emit(K.PERF_TITLE, K.PERF_BUSY)
             return
@@ -1543,28 +1639,23 @@ class CollectPage(QWidget):
         self.append_log(text)
 
     def shutdown(self, ms: int = 15_000) -> None:
-        """창을 닫을 때 — 로그 모으기를 멈추고(지금까지 담은 것으로 zip 마무리) 기다린다. 올리는 중인 배포는 끝날 때까지 기다린다."""
+        """창을 닫을 때 — 담기 · 빈칸 채우기 · 속도 시험은 멈추고(지금까지 담은 것으로 zip 마무리) 기다린다. 올리는 중인 배포는 멈추지 않고 기다린다."""
         self._plan_timer.stop()
         self._plan_again = False
-        w = self._pub_worker
-        if w is not None:
-            try:
-                if not w.wait(ms):                                     # 아직 올리는 중 — 페이지와 함께 지워지지 않게 떼어 붙잡는다
-                    log.warning("publish still running at close — kept until it ends")
-                    w.setParent(None)
-                    _ORPHAN_THREADS.append(w)
-            except RuntimeError:
-                pass
-            self._pub_worker = None
-        for attr in ("_fl_worker", "_gap_worker", "_perf_worker"):
+        for attr in ("_pub_worker", "_pack_worker", "_gap_worker", "_perf_worker"):
             w = getattr(self, attr, None)
             if w is None:
                 continue
             try:
-                w.stop()
-                w.wait(ms)
+                if attr != "_pub_worker":
+                    w.stop()
+                if not w.wait(ms):                                     # 아직 도는 중 — 페이지와 함께 지워지지 않게 떼어 붙잡는다
+                    log.warning("%s still running at close — kept until it ends", attr)
+                    w.setParent(None)
+                    _ORPHAN_THREADS.append(w)
             except RuntimeError:
-                setattr(self, attr, None)
+                pass
+            setattr(self, attr, None)
 
     def set_running(self, running: bool) -> None:
         self._running = running

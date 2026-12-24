@@ -12,7 +12,7 @@ Camtek AOI 장비의 BatchReport/WaferInfo.ini 를 읽어 장비별 가동률을
 | 하려는 일 | 먼저 읽을 곳 |
 |---|---|
 | 절대 규칙의 근거 · 예외 · 실물 사례 | `docs/rules/절대규칙_자세히.md` |
-| 저장소 구조 · 코드 받기 · 현장 샘플 · Wafer 로그 · 공유 폴더 시험 · 실패 로그 도구 | `docs/rules/저장소_도구.md` |
+| 저장소 구조 · 코드 받기 · 현장 샘플 · Wafer 로그 · 공유 폴더 시험 · 한 번에 담기(자료 zip) | `docs/rules/저장소_도구.md` |
 | 행 열(`OUT_COLS`) · 작업 표기(RESCAN · TEST …) · 원인 규칙 · HTML 에 박는 JSON · 캐시 행 접기 | `docs/rules/행_데이터.md` |
 | 가동률 계산 · 장비-일 값 · Rescan 판정 · Job 병합 · 분모 · 로더 | `docs/rules/화면_모델.md` |
 | 시작 화면 · 화면 용어 · 색 · 연출(Flip · GSAP · Lottie) · 가동률/Error/TB500·Kendall 탭 | `docs/rules/화면_시작_용어_연출.md` |

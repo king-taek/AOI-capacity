@@ -1,6 +1,7 @@
 """MainWindow 스모크 — 오프스크린. 수집 전용 창(수집 · 장비 목록 · 설정)의 내비 전환·수집 흐름·결과 파일 안내."""
 from __future__ import annotations
 
+import os
 import time
 
 import pytest
@@ -288,7 +289,7 @@ def test_gap_card_shows_missing_counts_and_fills_them(window, styled_qapp):
     assert not page._gaps.isHidden() and page._b_gaps.isEnabled()
     assert page._gap_rows["sec"].count.text().endswith(i18n.KO.GAPS_MISSING_WAFER_FMT.split("}")[-1])
     page._b_gaps.click()
-    assert page.wafer_logs_running() and not page._b_run.isEnabled()        # 도는 동안 가동률 수집과 겹치지 않는다
+    assert page.nas_tool_running() and not page._b_run.isEnabled()        # 도는 동안 가동률 수집과 겹치지 않는다
     t0 = time.time()
     while page._gap_worker is not None and time.time() - t0 < 20:
         _pump(styled_qapp)
@@ -467,7 +468,7 @@ def test_closing_during_manual_publish_asks_and_waits_for_it(window, styled_qapp
 
 
 def test_perf_test_card_runs_off_the_ui_thread_and_blocks_other_jobs(window, styled_qapp, monkeypatch, tmp_path):
-    """11/25 속도 시험 카드(PH-01 · PH-03 · LOTD-01): 조사 도구 안에 있고, 도는 동안 수집 · 빈칸 채우기 · 배포 · 실패 로그 · HTML 만 다시
+    """11/25 속도 시험 카드(PH-01 · PH-03 · LOTD-01): 조사 도구 안에 있고, 도는 동안 수집 · 빈칸 채우기 · 배포 · 한 번에 담기 · HTML 만 다시
     만들기를 막으며(이유는 실행 줄에), 다시 누르면 멈춘다. 끝나면 결과 폴더를 연다. 다른 일이 돌 때는 시작하지 않는다.
     11/26: 끝난 카드에 LOT 시험 결과 한 줄 · 못 받은 파일 · '요약.txt 하나만 보내 주세요'. 실제 워커는 브라우저 여는 함수를 넘긴다."""
     import threading
@@ -512,11 +513,11 @@ def test_perf_test_card_runs_off_the_ui_thread_and_blocks_other_jobs(window, sty
     w = page._perf_worker
     assert w is not None and w.isRunning() and w.ui_thread is False
     assert page._busy_reason() == K.COLLECT_BUSY_PERF and not page._b_run.isEnabled()
-    assert not page._b_fl_run.isEnabled() and not page._b_gaps.isEnabled() and not page._b_html.isEnabled()
+    assert not page._b_pack_run.isEnabled() and not page._b_gaps.isEnabled() and not page._b_html.isEnabled()
     assert page._b_perf_run.text() == K.PERF_STOP
     page.publish_now("lot")
-    page._on_fail_logs()
-    assert page._pub_worker is None and page._fl_worker is None and errors      # 배포 · 실패 로그는 시작하지 않는다
+    page._on_pack()
+    assert page._pub_worker is None and page._pack_worker is None and errors[-1][1] == K.PACK_BUSY      # 배포 · 한 번에 담기는 시작하지 않는다
     page._b_perf_run.click()                                           # 다시 누르면 멈춤
     end = time.time() + 5
     while page._perf_worker is not None and time.time() < end:
@@ -528,17 +529,239 @@ def test_perf_test_card_runs_off_the_ui_thread_and_blocks_other_jobs(window, sty
     assert status.rstrip().endswith(K.PERF_SEND)
     assert page._b_perf_run.text() == K.PERF_RUN
     # 다른 일이 돌 때는 시작하지 않는다
-    page._fl_worker = object()
+    page._pack_worker = object()
     errors.clear()
     page._on_perf()
     assert page._perf_worker is None and errors and errors[-1][1] == K.PERF_BUSY
-    page._fl_worker = None
+    page._pack_worker = None
     from pathlib import Path
 
     from aoi_capacity import perf_test
     src = Path(cp.perf_worker.__file__).read_text(encoding="utf-8")       # (위에서 워커 클래스를 대역으로 바꿨으니 파일로 본다)
     assert "browser=perf_test.open_in_browser" in src                     # 워커 스레드에서 표준 라이브러리로 연다(Qt 호출 아님)
     assert "QDesktopServices" not in Path(perf_test.__file__).read_text(encoding="utf-8")
+
+
+def _visible_text(page) -> str:
+    return "\n".join(w.text() for w in (page._pack_ok, page._pack_status, page._pack_eta) if w.isVisibleTo(page))
+
+
+def test_pack_card_runs_blocks_collection_and_says_what_to_do_next(window, styled_qapp, monkeypatch, tmp_path):
+    """12/25 한 번에 담기: 누르면 진행(단계 · 막대)과 멈춤 단추가 보이고 수집은 시작되지 않는다. 다 되면 만든 파일 이름 · 크기와
+    '채팅에 올려 주세요', 못 담은 장비를 적고 '저장 폴더 열기' 를 앞세운다. 가짜 NAS 를 실제로 담는다."""
+    from aoi_capacity import i18n
+    from aoi_capacity.ui import main_window
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    K = i18n.KO
+    page, seen, opened, warned = window.collect_page, [], [], []
+    monkeypatch.setattr(cp.QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()) or os.path.isdir(url.toLocalFile()))
+    monkeypatch.setattr(main_window.sheets, "warn", lambda _w, title, text: warned.append(text))
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    out = tmp_path / "pack"
+    page._sec_dev.set_open(True)
+    page._pack_out.setText(str(out))
+    assert page._sec_dev.isAncestorOf(page._b_pack_run) and page._b_pack_run.text() == K.PACK_RUN
+    assert not page._pack_ok.isVisibleTo(page) and not page._pack_bar.isVisibleTo(page) and page._pack_eta.isVisibleTo(page)
+    page._b_pack_open.click()                                              # 아직 없는 폴더 — 아무 일도 없는 척하지 않는다
+    assert page._pack_status.text() == K.PACK_NO_DIR and page._pack_status.isVisibleTo(page)
+    opened.clear()
+    page._b_pack_run.click()
+    w = page._pack_worker
+    w.progress.connect(lambda d, t, text: seen.append((d, t, text)))
+    assert page._b_pack_run.text() == K.PACK_STOP and page._b_pack_run.isEnabled() and not page._b_run.isEnabled()
+    assert page._pack_bar.isVisibleTo(page) and not page._b_pack_open.isVisibleTo(page) and not page._pack_eta.isVisibleTo(page)
+    assert not any(x.isEnabled() for x in (page._pack_days, page._pack_lot, page._pack_out, page._b_pack_browse, page._b_gaps, page._b_perf_run))
+    window._start_collect(False, False)
+    assert not window.is_collecting() and warned == [K.COLLECT_BUSY_PACK]
+    end = time.time() + 30
+    while page._pack_worker is not None and time.time() < end:
+        _pump(styled_qapp)
+    _pump(styled_qapp, 0.1)
+    made = [p for p in out.iterdir()]
+    assert len(made) == 1 and made[0].suffix == ".zip", made
+    text = _visible_text(page)
+    assert made[0].name in text and "채팅에 올려 주세요" in text and "MB)" in text
+    assert "없음" in text and "요약.txt" in text                          # 가짜 NAS 에서 연결이 안 되는 장비
+    assert [d for d, _t, _x in seen] == sorted(d for d, _t, _x in seen) and K.PACK_STEP_ZIP in seen[-1][2]      # 막대는 뒤로 가지 않고 마지막 단계까지
+    assert page._b_pack_run.text() == K.PACK_RUN and page._b_pack_run.isEnabled() and page._b_run.isEnabled()
+    assert not page._pack_bar.isVisibleTo(page) and page._b_pack_open.property("role") == "default" and not page._pack_eta.isVisibleTo(page)
+    page._b_pack_open.click()
+    assert opened == [str(out)]
+    page._pack_days.setValue(7)                                            # 다음 것을 준비하면 앞 결과는 치운다
+    assert not page._pack_ok.isVisibleTo(page) and page._b_pack_open.property("role") == "ghost" and page._pack_eta.isVisibleTo(page)
+
+
+def test_pack_card_stops_and_shows_errors(window, styled_qapp, monkeypatch, tmp_path):
+    """멈춤은 한 번만 받고 거기까지 담은 zip 을 알려 준다. 실패하면 카드와 창에 까닭을 적고, 다른 일이 돌 때는 시작하지 않는다."""
+    import threading
+
+    from PyQt6.QtCore import QThread, pyqtSignal
+
+    from aoi_capacity import i18n
+    from aoi_capacity.ui import main_window
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    K = i18n.KO
+    errors, asked, outcome = [], [], []
+    monkeypatch.setattr(main_window.sheets, "error", lambda _w, title, text: errors.append((title, text)))
+
+    class FakeWorker(QThread):
+        log = pyqtSignal(str)
+        progress = pyqtSignal(int, int, str)
+        done = pyqtSignal(object, str)
+
+        def __init__(self, cfg, days, lots, out_dir, parent=None):
+            super().__init__(parent)
+            asked.append((days, lots, out_dir))
+            self._stop = threading.Event()
+
+        def stop(self):
+            self._stop.set()
+
+        def run(self):
+            self.progress.emit(250, 600, "3/6  x")
+            self._stop.wait(10)
+            self.done.emit(*outcome[0])
+
+    monkeypatch.setattr(cp.pack_worker, "PackWorker", FakeWorker)
+    page = window.collect_page
+    page.wait_for_plan()
+    page._pack_days.setValue(45)
+    page._pack_lot.setText("pbf, DDN")
+    page._pack_out.setText(str(tmp_path))
+
+    def go():
+        page._b_pack_run.click()
+        _pump(styled_qapp, 0.1)
+        assert page._pack_status.text() == "3/6  x" and page._pack_bar.value() == 250 and page._pack_bar.maximum() == 600
+        page._b_pack_run.click()                                           # 도는 중에 다시 누르면 멈춤
+        assert page._pack_status.text() == K.PACK_STOPPING and not page._b_pack_run.isEnabled()
+        end = time.time() + 5
+        while page._pack_worker is not None and time.time() < end:
+            _pump(styled_qapp)
+        _pump(styled_qapp, 0.1)
+        assert page._b_pack_run.isEnabled() and page._b_pack_run.text() == K.PACK_RUN
+
+    outcome[:] = [({"files": [str(tmp_path / "AOI_1_1.zip"), str(tmp_path / "AOI_1_2.zip")], "bytes": 31_400_000, "stopped": True, "missed": [],
+                    "no_wafer": ["K3"], "wafers": 0, "lots_missing": ["DDN"]}, "")]
+    go()
+    assert asked == [(45, "pbf, DDN", str(tmp_path))]
+    text = _visible_text(page)
+    assert K.PACK_DONE_MANY_FMT.format(n=2, mb="29.9", names="AOI_1_1.zip, AOI_1_2.zip") in text and K.PACK_STOPPED in text
+    assert K.PACK_NO_WAFER_FMT.format(names="K3") in text and K.PACK_LOTS_MISSING_FMT.format(names="DDN") in text and not errors
+    outcome[:] = [(None, "디스크가 가득 찼습니다")]
+    go()
+    assert errors == [(K.PACK_TITLE, "디스크가 가득 찼습니다")] and "디스크가 가득 찼습니다" in _visible_text(page)
+    assert not page._pack_ok.isVisibleTo(page) and page._b_pack_open.property("role") == "ghost"
+    for busy in ("_gap_worker", "_pub_worker", "_perf_worker"):
+        errors.clear()
+        setattr(page, busy, object())
+        page._sync_buttons()
+        assert not page._b_pack_run.isEnabled()
+        page._on_pack()
+        setattr(page, busy, None)
+        assert page._pack_worker is None and errors == [(K.PACK_TITLE, K.PACK_BUSY)], busy
+
+
+def test_closing_while_packing_never_destroys_a_running_thread(window, monkeypatch):
+    """담는 중에 창을 닫으면 멈춤을 보내고 기다린다. 그래도 안 끝나면(느린 NAS · 큰 캐시) 떼어 붙잡아 두어 앱이 죽지 않게 한다."""
+    from aoi_capacity.ui.pages import collect_page as cp
+
+    calls = []
+
+    class Stuck:
+        def stop(self):
+            calls.append("stop")
+
+        def wait(self, ms):
+            calls.append(ms)
+            return False
+
+        def setParent(self, parent):
+            calls.append(parent)
+
+    monkeypatch.setattr(cp, "_ORPHAN_THREADS", [])
+    page = window.collect_page
+    page._pack_worker = stuck = Stuck()
+    page.shutdown(ms=5)
+    assert calls == ["stop", 5, None] and cp._ORPHAN_THREADS == [stuck] and page._pack_worker is None
+
+
+def test_pack_card_shows_minutes_while_the_first_lookup_still_runs(styled_qapp):
+    """창을 막 열면 계획 조회가 도는 동안(현장 캐시는 10초 넘게)에도 걸릴 시간이 보인다 — 빈 줄이 아니다."""
+    from aoi_capacity import i18n
+    from aoi_capacity.ui.pages.collect_page import CollectPage
+
+    page = CollectPage()                                                   # 이벤트를 돌리지 않아 조회 결과는 아직 오지 않았다
+    try:
+        assert page._lot_index is None and page._pack_eta.text() == i18n.KO.PACK_ETA_FMT.format(n=3)
+    finally:
+        page.wait_for_plan()
+        page.shutdown()
+
+
+def test_pack_card_shows_wafers_and_minutes_before_pressing(window, styled_qapp):
+    """누르기 전에 적은 LOT 의 Wafer 수와 걸릴 시간을 보여 준다 — 수집한 데이터에서 앞글자로 센다(NAS 접근 없음)."""
+    import datetime as dt
+
+    from aoi_capacity import i18n, pack
+
+    K = i18n.KO
+    page = window.collect_page
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.2)
+    assert page._pack_days.value() == pack.DEFAULT_DAYS and page._lot_index == {}       # 아직 수집한 것이 없다
+    window._start_collect(False, False)
+    end = time.time() + 20
+    while window.is_collecting() and time.time() < end:
+        _pump(styled_qapp)
+    page.wait_for_plan()
+    _pump(styled_qapp, 0.3)
+    assert page._lot_index, "계획 조회가 LOT 표도 함께 가져온다"
+    near, old = dt.date.today() - dt.timedelta(days=2), dt.date.today() - dt.timedelta(days=20)
+    page._lot_index = {"PBF-PI2": {near.isoformat(): 26, old.isoformat(): 25}, "PBF-PI3": {near.isoformat(): 1}, "BIG-1": {near.isoformat(): 700}}
+    page._pack_lot.setText("pbf")
+    assert page._pack_eta.text() == K.PACK_ETA_LOT_FMT.format(n=6, wafers=52)
+    page._pack_days.setValue(7)
+    assert page._pack_eta.text() == K.PACK_ETA_LOT_FMT.format(n=5, wafers=27)
+    page._pack_lot.setText("PBF, zzz")
+    assert page._pack_eta.text() == K.PACK_ETA_LOT_FMT.format(n=5, wafers=27) + " · " + K.PACK_ETA_NONE_FMT.format(names="ZZZ")
+    page._pack_lot.setText("zzz")
+    assert page._pack_eta.text() == K.PACK_ETA_NONE_FMT.format(names="ZZZ")
+    page._pack_lot.setText("big")
+    assert page._pack_eta.text() == K.PACK_ETA_CAP_FMT.format(n=23, total=700, wafers=500)
+    page._pack_lot.setText("")
+    assert page._pack_eta.text() == K.PACK_ETA_FMT.format(n=3)
+    page._lot_index = None                                                 # 창을 막 열어 아직 세는 중
+    page._pack_lot.setText("pbf")
+    assert page._pack_eta.text() == K.PACK_ETA_UNKNOWN_FMT.format(n=3)
+
+
+def test_pack_card_remembers_days_and_folder(window, styled_qapp, monkeypatch, tmp_path):
+    """기간과 저장 위치는 기억한다. 처음에는 바탕화면의 '분석용 자료 수집' 폴더를, 없으면 데이터 폴더 아래를 쓴다."""
+    from aoi_capacity import i18n
+    from aoi_capacity.ui.pages import collect_page as cp
+    from aoi_capacity.utils import paths, prefs
+
+    K, page = i18n.KO, window.collect_page
+    desk = tmp_path / "Desktop"
+    monkeypatch.setattr(cp.QStandardPaths, "writableLocation", lambda _where: str(desk))
+    assert cp._pack_dir("") == str(paths.data_root() / K.PACK_DIR_NAME)
+    (desk / K.PACK_DIR_NAME).mkdir(parents=True)
+    assert cp._pack_dir("") == str(desk / K.PACK_DIR_NAME)
+    (desk / K.PACK_DIR_PARENTS[0] / K.PACK_DIR_NAME).mkdir(parents=True)
+    assert cp._pack_dir("") == str(desk / K.PACK_DIR_PARENTS[0] / K.PACK_DIR_NAME)
+    assert cp._pack_dir("D:/mine") == "D:/mine"
+    page._pack_days.setValue(60)
+    assert prefs.load().pack_days == 60
+    monkeypatch.setattr(cp.QFileDialog, "getExistingDirectory", lambda *_a: str(tmp_path / "mine"))
+    page._b_pack_browse.click()
+    assert page._pack_out.text() == str(tmp_path / "mine") and prefs.load().pack_dir == str(tmp_path / "mine")
+    page._pack_out.setText("  ")                                          # 비우면 처음 자리로
+    page._pack_out.editingFinished.emit()
+    assert prefs.load().pack_dir == "" and page._pack_out.text() == cp._pack_dir("")
 
 
 def test_plan_lookups_run_one_at_a_time_and_dates_wait_for_a_pause(window, styled_qapp, monkeypatch):

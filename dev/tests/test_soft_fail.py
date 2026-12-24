@@ -61,7 +61,7 @@ def test_soft_fail_counts_logs_and_never_raises(caplog):
     assert sf.pending() == {"x.where": sf.LOG_PER_WHERE + 3, "y.where": 1}
     lines = [r for r in caplog.records if r.name == "aoi.soft_fail"]
     assert len(lines) == sf.LOG_PER_WHERE + 1              # 같은 위치는 몇 줄까지만 — 로그가 넘치지 않게
-    assert all(r.levelno == logging.WARNING for r in lines)  # WARNING 이라 실패 로그 zip(failures.is_failure_record)에 담긴다
+    assert all(r.levelno == logging.WARNING for r in lines)  # WARNING 이라 '한 번에 담기' 의 실패 목록(failures.is_failure_record)에 담긴다
     assert "x.where" in lines[0].getMessage() and "boom0" in lines[0].getMessage()
     assert sf.drain() == {"x.where": sf.LOG_PER_WHERE + 3, "y.where": 1}
     assert sf.drain() == {} and sf.pending() == {}         # 한 번만 알린다
