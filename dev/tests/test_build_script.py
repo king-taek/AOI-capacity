@@ -112,6 +112,14 @@ def test_copy_app_tree_excludes_pycache_and_dev(tmp_path):
     assert not (app / "dev").exists() and not (app / "docs").exists()
     for name in ("run_aoi.bat", "run_aoi_debug.bat"):              # 앱이 설치 루트의 bat 을 맞출 사본
         assert (app / "scripts" / name).read_bytes() == (_ROOT / "scripts" / name).read_bytes()
+    # 12/18: 배포 폴더의 scripts/ 는 자동 업데이트가 담는 목록과 같다 — build.py · internal/ 도 처음부터 있다
+    from aoi_capacity.utils import updater
+    want = {n for n in updater._UPDATE_KEEP_ONLY["scripts"] if (_ROOT / "scripts" / n).exists()}
+    assert {p.name for p in (app / "scripts").iterdir()} == want
+    assert (app / "scripts" / "build.py").read_bytes() == (_ROOT / "scripts" / "build.py").read_bytes()
+    assert (app / "scripts" / "internal" / "portable_build.py").is_file()
+    assert not list((app / "scripts").rglob("__pycache__"))
+    assert not (app / "scripts" / "make_release_zip.py").exists()     # 업데이트 목록에 없는 개발 도구는 빠진다
 
 
 def test_required_dists_and_missing_packages(tmp_path):
