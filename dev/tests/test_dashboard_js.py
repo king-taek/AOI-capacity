@@ -952,7 +952,7 @@ def test_lot_tab_ignores_slot_ids_and_parses_kla_names():
 
 
 def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
-    """구분: 앞 시도가 PASS 가 아니면 재시도, PASS 였던 같은 검사는 재스캔(이름 바뀜 구분), 첫 검사 · 다른 Job 은 글자를 적지 않는다. Wafer × 검사는 늘 Wafer 마다 한 줄(10/24 '같은 이력 묶기' 삭제)."""
+    """구분: 앞 시도가 PASS 였던 같은 검사는 재스캔(이름 바뀜 구분), 앞 시도가 PASS 가 아니어도 재스캔(12/18 현택 — 재시도를 합침), 첫 검사 · 다른 Job 은 글자를 적지 않는다. Wafer × 검사는 늘 Wafer 마다 한 줄(10/24 '같은 이력 묶기' 삭제)."""
     ids = [f"GRP{i:06d}X" for i in range(4)]
     rows = [w("AOI-1", i, "00:10", "00:20", lot="DBM-1", report="a.htm", status="Alignment Error.") | {"recipe": "x20"} for i in ids] + \
            [w("AOI-1", i, "02:10", "02:20", lot="DBM-1", report="b.htm") | {"recipe": "x20"} for i in ids] + \
@@ -960,7 +960,9 @@ def test_lot_tab_tags_retries_rescans_and_lists_every_wafer():
     lst = _lot_screen(rows)
     (k,) = _lot_keys(lst)
     out = _lot_screen(rows, k)
-    assert "재시도" in out and "재스캔(이름 바뀜)" in out and "재검사" not in out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
+    tab = out.split("<h1>스캔을 어디에 했니?</h1>")[-1]
+    assert "재스캔(이름 바뀜)" in tab and "재검사" not in tab and "재시도" not in tab                    # 12/18: 재시도 → 재스캔
+    assert ">재스캔</span>" in tab and "4 wafer" in tab and "같은 wafer 를 다시 스캔" not in tab      # 재스캔 카드가 Error 뒤 다시 스캔도 센다
     assert "첫 검사" not in out and "다른 Job" not in out and "한 장 = 한 줄" not in out      # 10/25: 첫 검사 · 다른 Job 은 적지 않는다
     assert "같은 이력" not in out and out.count('class="lw mono') == 4
 
@@ -1062,7 +1064,7 @@ def test_lot_tab_orders_attempts_by_batch_start_and_follows_the_model_rescan_key
          w("AOI-1", "DUPW01X1", "10:11", "10:13", lot="D37", report="b.htm", bs="10:08", be="10:40")]
     out = _lot_pick(a + b, "D37")
     first, second = out.split('class="lotatt"')[1:3]
-    assert "ALIGN_ERROR" in first and "10:00" in first and "10:08" in second and "재시도" in second
+    assert "ALIGN_ERROR" in first and "10:00" in first and "10:08" in second and "재스캔" in second and "재시도" not in second
     ids = [f"MSAA{i:02d}X1" for i in range(5)]
     rows = _att("AOI-1", ids, "01:00", lot="MS", report="a.htm", recipe="x20|x5") + _att("AOI-2", ids, "03:00", lot="MS", report="b.htm", recipe="x20")
     out = _lot_pick(rows, "MS")
@@ -1513,30 +1515,29 @@ def _flow_rows():
                  _att("AOI-2", ids, "08:00", lot="FLW-FS", report="e.htm", job="R_TB500 LIVE_FS"))
 
 
-def test_lot_list_row_is_name_with_error_wafers_then_last_scan_line():
+def test_lot_list_row_is_name_with_error_wafers_then_wafer_count_and_dates():
     """12/16(현택 'LOT · Wafer 찾아보기' 다듬기): 목록 줄 1줄 = 이름 + 'Error n wafer'(서로 다른 Error wafer — 스캔×wafer 건수 3이 아니라 2장),
-    2줄 = '마지막 스캔: [단계] 장비 · MM/DD HH:MM · n wafer' + 끝에 '장비 n대'. 옛 장비 사슬(AOI-1 → 2)과 'Error n번' 은 없다. 첫 화면 최근 목록도 같은 줄."""
+    2줄 = 'n wafer · 첫 ~ 마지막 날짜'(12/18 현택: 마지막 스캔 장비 · 시각은 필요 없음). 옛 장비 사슬(AOI-1 → 2)과 'Error n번' 은 없다. 첫 화면 최근 목록도 같은 줄."""
     ids, rows = _flow_rows()
     rows = rows[:3 + 3]                                                    # RDL3 · PI3 첫 번만(마지막 스캔 = PI3 AOI-2 03:00)
     lst = _lot_screen(rows)
     (k,) = _lot_keys(lst)
     btn = lst.split(f'lp:lot:{k}"')[1].split("</button>")[0]
     assert '<b class="mono">FLW<' in btn and 'Error <b class="bad">2</b> wafer' in btn
-    assert '<span class="lpk">마지막 스캔:</span>' in btn and '>PI3</span><b>AOI-2</b>' in btn and "03:00 · 3 wafer</span>" in btn
-    assert '<span class="lpt">장비 2대</span>' in btn
+    assert '<span class="lp2"><span class="num">3 wafer · ' in btn and "마지막 스캔" not in btn and "AOI-2" not in btn and "장비 2대" not in btn
     assert " → " not in btn and "번</b>" not in btn and "Error 3" not in btn
     one = _att("AOI-1", [f"SOLO{i:02d}X1" for i in range(2)], "02:00", lot="SOL-FS", report="s.htm", job="R_TB500 LIVE_FS")
     sb = _lot_screen(one)
-    assert '<span class="lpk">마지막 스캔:</span><b>AOI-1</b>' in sb and 'class="lpt"' not in sb and "Error <b" not in sb   # 단계 없음 · 장비 1대 · 같은 날이면 꼬리 없음
+    assert '<span class="num">2 wafer · ' in sb and " ~ " not in sb.split('class="lp2"')[1][:80] and "Error <b" not in sb   # 같은 날이면 날짜 하나
 
 
 def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer_marked():
-    """12/16: Wafer 결과 줄 = 'Wafer ID → LOT 이름 · 마지막 스캔 장비 · 시각'. 누르면 그 Wafer 가 마지막으로 든 LOT 을 열고(lotHw) 그 Wafer 를 강조한다 —
+    """12/16: Wafer 결과 줄 = 'Wafer ID → LOT 이름'(12/18 장비 · 시각 뺌). 누르면 그 Wafer 가 마지막으로 든 LOT 을 열고(lotHw) 그 Wafer 를 강조한다 —
     머리 아래 '찾은 Wafer · 이 LOT 의 스캔 n번 중 m번', 표의 그 Wafer 가 든 스캔 줄(hw) · 격자 줄 · 칸. LOT 에 없는 Wafer 면 강조 없음. Wafer 만 보기(옛 화면)에서 LOT 으로 가도 강조가 이어진다."""
     ids, rows = _flow_rows()
     lst = _lot_screen(rows, lotQ=ids[2][:6])
     row = lst.split(f'data-key="lp:wid:{ids[2]}"')[1].split("</button>")[0]
-    assert f"Wafer {ids[2]}</b>" in row and '<span class="lpa">→</span><span class="lpk">LOT</span><b class="mono lpln">FLW</b>' in row and "<b>AOI-2</b>" in row and "08:00" in row
+    assert f"Wafer {ids[2]}</b>" in row and '<span class="lpa">→</span><span class="lpk">LOT</span><b class="mono lpln">FLW</b>' in row and "AOI-2" not in row and "08:00" not in row
     (k,) = _lot_keys(_lot_screen(rows))
     pick, hwst = screen(rows, meta("AOI-1", "AOI-2"), [["lotHtml"], [
         "(()=>{const m=new RegExp('data-key=\"lp:wid:" + ids[2] + "\" data-h=\"(\\\\d+)\"').exec(lotHtml());setState=s=>Object.assign(state,s);H[+m[1]]();return [state.lotPick,state.lotHw];})()"]],
@@ -1544,7 +1545,7 @@ def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer
     assert hwst == [{"k": "lot", "v": k}, ids[2]]
     out = _lot_screen(rows, k, lotHw=ids[2])
     assert '<span class="lhk">찾은 Wafer</span>' in out and f'<b class="mono">{ids[2]}</b>' in out
-    assert "이 LOT 의 스캔 5번 중 <b>4번</b>" in out and "이 Wafer 만 보기" in out
+    assert "이 LOT 의 스캔 5번 중 <b>4번</b>" in out and "이 Wafer 만 보기" not in out and "스캔 기록에서 보기" in out and "격자에서 보기" not in out   # 12/18 현택
     assert out.count('class="lotatt hw"') == 4 and 'class="lhd"' in out                      # c.htm(04:00) 에는 이 Wafer 가 없다
     assert f'class="lw mono hw" data-wid="{ids[2]}"' in out and out.count(' hw" style="background-color') == 4
     assert "찾은 Wafer" not in _lot_screen(rows, k, lotHw="ZZZZ99X1") and "찾은 Wafer" not in _lot_screen(rows, k)
@@ -1557,7 +1558,7 @@ def test_lot_wafer_search_row_points_to_its_last_lot_and_opens_it_with_the_wafer
 
 
 def test_lot_multi_search_one_line_per_word_and_falls_back_for_one_name():
-    """12/16: 여러 Wafer ID · LOT 을 띄어쓰기 · 쉼표 · 줄바꿈으로 넣으면 낱말마다 한 줄('넣은 것 → LOT 이름', 2줄 마지막 스캔), 못 찾으면 '못 찾음' 줄.
+    """12/16: 여러 Wafer ID · LOT 을 띄어쓰기 · 쉼표 · 줄바꿈으로 넣으면 낱말마다 한 줄('넣은 것 → LOT 이름 · Error', 12/18 마지막 스캔 줄 뺌), 못 찾으면 '못 찾음' 줄.
     LOT 은 원문 이름이나 목록 이름(Camtek 코드)으로도. 한 이름을 띄어 쓴 'maw dia' 같은 건 지금 검색 그대로(여러 개 찾기 아님)."""
     ids, rows = _flow_rows()
     other = _att("AOI-1", [f"OTHR{i:02d}X1" for i in range(2)], "09:00", lot="OTH-RDL1", report="o.htm", job="TB500_RDL1 - Multi")
@@ -1567,9 +1568,9 @@ def test_lot_multi_search_one_line_per_word_and_falls_back_for_one_name():
     assert "여러 개 찾기 4개 · 찾음 3" in lst and '<b class="bad">못 찾음 1</b>' in lst
     r0 = lst.split(f'data-key="lpm:{ids[0]}"')[1].split("</button>")[0]
     assert f'<b class="mono">{ids[0]}</b><span class="lpa">→</span><span class="mono lpln">FLW</span>' in r0 and "Error <b" in r0
-    assert '<span class="lpk">마지막 스캔:</span><b>AOI-2</b>' in r0
+    assert "마지막 스캔" not in r0 and "AOI-2" not in r0
     r1 = lst.split('data-key="lpm:OTH"')[1].split("</button>")[0]
-    assert '<span class="mono lpln">OTH</span>' in r1 and ">RDL1</span><b>AOI-1</b>" in r1
+    assert '<span class="mono lpln">OTH</span>' in r1 and "AOI-1" not in r1
     assert 'data-key="lpm:NOPE12X9"><span class="lp1"><b class="mono">NOPE12X9</b><span class="bad">못 찾음</span>' in lst
     assert 'data-key="lpm:flw-rdl2"' in lst and "lp:lot:" not in lst
     single = _lot_screen(near, lotQ="maw dia")
@@ -1578,9 +1579,8 @@ def test_lot_multi_search_one_line_per_word_and_falls_back_for_one_name():
     nl = _lot_screen(allr, lotQ="OTH\nUNKNOWN")                          # 줄바꿈 · 쉼표로 나눴으면 못 찾은 이름(ID 모양 아님)도 여러 개 찾기로
     assert "여러 개 찾기 2개 · 찾음 1" in nl and 'data-key="lpm:UNKNOWN"' in nl and 'data-key="lpm:OTH"' in nl
     assert "여러 개 찾기" not in _lot_screen(allr, lotQ="OTH UNKNOWN")    # 띄어쓰기만이면 한 이름일 수 있어 지금 검색 그대로
-    kla = _lot_screen(allr, lotQ=f"{ids[0]} OTH", lotMk="kla")      # LOT 은 위 종류(Camtek · KLA)를 따르고 Wafer 는 종류와 상관없이
-    assert 'data-key="lpm:OTH"><span class="lp1"><b class="mono">OTH</b><span class="bad">KLA 스캔 없음</span>' in kla
-    assert f'<button type="button" class="rowbtn lotpick" data-key="lpm:{ids[0]}"' in kla and "여러 개 찾기 2개 · 찾음 1" in kla
+    kla = _lot_screen(allr, lotQ=f"{ids[0]} OTH", lotMk="kla")      # 12/18 현택: LOT 탭은 Camtek · KLA 를 나누지 않는다 — 옛 lotMk 가 남아 있어도 무시
+    assert "여러 개 찾기 2개 · 찾음 2" in kla and "S.MAKERS" not in kla and ">Camtek<" not in kla
 
 
 def test_lot_flow_strip_lists_stages_in_time_order_with_error_wafers_and_tail():
