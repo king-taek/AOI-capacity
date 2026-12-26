@@ -1732,6 +1732,7 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
     lot_seen: Dict[str, bool] = {}                  # 이 Report 안에서 확인한 Lot 폴더 → 있음(PC-02)
     rdl = is_rdl_job(rep.get("job", ""))
     all_rcp = is_all_recipes_job(rep.get("job", ""))  # D125: TB500 PI · Kendall — 레시피 칸에 전부
+    all_rcp_names: Optional[List[str]] = None          # 12/21: ScanLog 없는 장의 레시피 칸용 RecipesInfo — Report 에서 한 번만 연다
     single_report = False                              # PC-01: RDL 이 아닌 Job 은 첫 EXACT 장에 RecipesInfo.ini 가 없으면 같은 Report 의 나머지 장도 단일(D78 한 Report = 한 방식) — 열지 않는다
     for w in rep["wafers"]:
         causes = norm_causes(w["status"])
@@ -1816,10 +1817,21 @@ def rows_for_report(dev_name: str, rep: dict, scan_root: str, memo: Optional[_In
                         # 그리고 같은 Report 의 첫 장에 없었으면 나머지 장은 열지 않는다(대부분인 단일 스캔 장의 '없음' 왕복을 덜어 준다).
                         wdir = os.path.join(found_in, rel_found)
                         lk, lv = memo.sub("scanlog", read_scan_log, os.path.join(wdir, "ScanLog.ini"))
-                        if rdl or ((lk == "ok" or all_rcp) and not single_report):
+                        if rdl or (lk == "ok" and not single_report):
                             rk, names = memo.recipes(os.path.join(wdir, "RecipesInfo.ini"))
                             names = names if rk == "ok" else None
                             single_report = single_report or (rk == "missing" and not rdl)
+                        elif all_rcp and not single_report:
+                            # D125 은 촬영 초가 없는(ScanLog 없음) 장도 레시피 칸 때문에 RecipesInfo.ini 를 열었다 — 장마다 NAS 왕복이 하나씩 늘어
+                            # 수집이 느려졌다(12/21). 레시피 칸만 쓰는 이 길은 Report 의 첫 장에서 한 번만 열고 나머지 장은 그 이름을 쓴다(D78 한 Report = 한 방식).
+                            if all_rcp_names is None:
+                                rk, got_names = memo.recipes(os.path.join(wdir, "RecipesInfo.ini"))
+                                if rk in ("ok", "missing"):            # 읽다 실패(error)면 기억하지 않는다 — 다음 장이 다시 연다
+                                    all_rcp_names = got_names if rk == "ok" else []
+                                single_report = rk == "missing"
+                                names = got_names if rk == "ok" else None
+                            else:
+                                names = all_rcp_names or None
                         second = None
                         if lk == "ok" and names and len(names) > 1:
                             ek, ev = memo.sub("extmeta", read_ext_meta, os.path.join(wdir, f"ExtendedScanMetaData_{names[1]}.json"))
